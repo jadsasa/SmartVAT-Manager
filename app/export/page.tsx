@@ -5,8 +5,7 @@ import AppShell from '@/components/AppShell';
 import MonthPicker from '@/components/MonthPicker';
 import { supabase } from '@/lib/supabase';
 import { useTaxMonth } from '@/lib/useTaxMonth';
-import { exportMonth } from '@/lib/exportXlsx';
-import { exportReportXlsx } from '@/lib/reportXlsx';
+import { exportMonth, type XRow } from '@/lib/exportXlsx';
 
 const TABLES = ['partners', 'purchase_vat', 'sales_vat', 'invoices', 'invoice_items', 'credit_notes', 'month_locks'];
 
@@ -21,9 +20,16 @@ export default function ExportPage() {
     setBusy('');
   }
   async function month() {
-    const [p, s] = await Promise.all([supabase.from('purchase_vat').select('*').eq('tax_month', tm).order('ref_no'), supabase.from('sales_vat').select('*').eq('tax_month', tm).order('ref_no')]);
-    if (p.error || s.error) throw new Error((p.error || s.error)!.message);
-    await exportMonth(tm, p.data || [], s.data || []);
+    const get = async (table: string): Promise<XRow[]> => {
+      const { data, error } = await supabase.from(table).select('*, partners(branch,tax_id)').eq('tax_month', tm).order('ref_no');
+      if (error) throw new Error(error.message);
+      return (data || []).map((r: any) => {
+        const p = Array.isArray(r.partners) ? r.partners[0] : r.partners;
+        return { doc_date: r.doc_date, inv_no: r.inv_no, ref_no: r.ref_no, partner_name: r.partner_name, branch: p?.branch, tin: p?.tax_id || '', base_amount: +r.base_amount, vat_amount: +r.vat_amount };
+      });
+    };
+    const [p, s] = await Promise.all([get('purchase_vat'), get('sales_vat')]);
+    await exportMonth(tm, p, s);
   }
   async function backup() {
     const out: Record<string, any[]> = {};
@@ -40,18 +46,13 @@ export default function ExportPage() {
   }
 
   return (
-    <AppShell title="ส่งออก / สำรองข้อมูล" sub="Excel ตามแบบตัวอย่าง และไฟล์สำรองข้อมูลทั้งระบบ" actions={<MonthPicker m={m} by={by} setM={setM} setBy={setBy} />}>
+    <AppShell title="ส่งออก / สำรองข้อมูล" sub="Excel รายงานภาษีรายเดือน และไฟล์สำรองข้อมูลทั้งระบบ" actions={<MonthPicker m={m} by={by} setM={setM} setBy={setBy} />}>
       {err && <p className="text-sm err">{err}</p>}
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))' }}>
         <section className="glass card-pad space-y-2">
-          <b>สมุดรายงานภาษีซื้อ-ขาย (รายเดือน)</b>
-          <p className="text-sm muted">ไฟล์ Excel 2 ชีต ภาษีซื้อ / ภาษีขาย เดือน {tm}</p>
+          <b>รายงานภาษีซื้อ-ขาย (Excel)</b>
+          <p className="text-sm muted">3 ชีต: สรุป / ภาษีซื้อ / ภาษีขาย เดือน {tm} พร้อมเลขผู้เสียภาษีของคู่ค้า</p>
           <button className="btn btn-pri" disabled={!!busy} onClick={() => run('m', month)}><FileDown size={16} />{busy === 'm' ? 'กำลังสร้าง…' : 'ดาวน์โหลด'}</button>
-        </section>
-        <section className="glass card-pad space-y-2">
-          <b>รายงานภาษีตามแบบ (พิมพ์)</b>
-          <p className="text-sm muted">รูปแบบเดียวกับหน้ารายงาน เดือน {tm}</p>
-          <button className="btn btn-pri" disabled={!!busy} onClick={() => run('r', () => exportReportXlsx(tm, m, by))}><FileDown size={16} />{busy === 'r' ? 'กำลังสร้าง…' : 'ดาวน์โหลด'}</button>
         </section>
         <section className="glass card-pad space-y-2">
           <b>สำรองข้อมูลทั้งระบบ (JSON)</b>

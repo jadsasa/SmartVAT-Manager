@@ -1,88 +1,108 @@
 import { COMPANY } from './vat';
+import { TH_MONTH_FULL, parseTm, r2 } from './format';
 
-export type XRow = { doc_date: string; inv_no: string; ref_no: string; partner_name: string; branch?: string; base_amount: number; vat_amount: number };
+export type XRow = { doc_date: string; inv_no: string; ref_no: string; partner_name: string; branch?: string; tin?: string; base_amount: number; vat_amount: number };
+
 const FONT = 'Angsana New';
-const thin = { style: 'thin' } as const;
+const NAVY = 'FF1F3A5F', BAND = 'FFF1F5FA', TOT = 'FFDCE6F2', LINE = 'FFB7C3D3';
+const thin = { style: 'thin', color: { argb: LINE } } as const;
 const box = { top: thin, left: thin, bottom: thin, right: thin };
-const ACC = '_-* #,##0.00_-;\\-* #,##0.00_-;_-* "-"??_-;_-@_-';
-const ACC2 = '_(* #,##0.00_);_(* \\(#,##0.00\\);_(* "-"??_);_(@_)';
+const NUM = '#,##0.00;[Red]-#,##0.00;"-"';
 const THDATE = '[$-1870000]d/mm/yyyy;@';
 const toDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
 
-/** รูปแบบเหมือนไฟล์ภาษีซื้อ-ขายต้นฉบับ: Angsana New, หัวตารางควบรวม 2 แถว, เส้นขอบบางทุกช่อง, ตัวเลขแบบบัญชี, แถวว่างมีเส้นขอบถึงแถวรวม */
+const COLS = [
+  { k: 'no', h: 'ลำดับ', w: 7 }, { k: 'date', h: 'วัน เดือน ปี', w: 13 }, { k: 'inv', h: 'ใบกำกับภาษีเลขที่', w: 24 },
+  { k: 'ref', h: 'เลขที่ออกใหม่', w: 12 }, { k: 'name', h: '', w: 40 }, { k: 'tin', h: 'เลขประจำตัวผู้เสียภาษี', w: 19 },
+  { k: 'branch', h: 'สถานประกอบการ', w: 15 }, { k: 'base', h: 'มูลค่าสินค้าหรือบริการ', w: 17 }, { k: 'vat', h: 'ภาษีมูลค่าเพิ่ม', w: 15 }, { k: 'total', h: 'รวมทั้งสิ้น', w: 17 },
+] as const;
+
 function sheet(wb: any, kind: 'purchase' | 'sales', tm: string, rows: XRow[]) {
   const P = kind === 'purchase';
-  const ws = wb.addWorksheet(P ? 'ภาษีซื้อ' : 'ขาย');
-  const widths = P ? [4.86, 9.14, 1, 21.57, 10.43, 31.14, 12.71, 12, 10.71, 10.14, 11.71] : [5.14, 11.14, 1.14, 15, 12, 3.14, 35, 14.43, 12.14, 10.29, 12];
-  widths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
-  const heights = P ? { 1: 26.25, 2: 3.75, 3: 22.5, 4: 4.5, 5: 20.25, 6: 20.25, 7: 20.25, 8: 3.75, 9: 18.75, 10: 21.75 } : { 1: 22.5, 2: 5.25, 3: 19.5, 4: 9, 5: 17.25, 6: 17.25, 7: 17.25, 8: 7.5, 9: 20.25, 10: 21.75 };
-  Object.entries(heights).forEach(([r, h]) => (ws.getRow(+r).height = h));
-  const lab = P ? 14 : 12, hdr = P ? 14 : 15, body = P ? 14 : 15, name = P ? 14 : 16, bodyH = P ? 15 : 14.25;
-  const mm = +tm.slice(0, 2), yy = +tm.slice(3), lastCol = 'I';
+  const ws = wb.addWorksheet(P ? 'ภาษีซื้อ' : 'ภาษีขาย', { views: [{ state: 'frozen', ySplit: 8, showGridLines: false }] });
+  COLS.forEach((c, i) => (ws.getColumn(i + 1).width = c.w));
+  const { m, by } = parseTm(tm);
+  const f = (sz: number, bold = false, color = 'FF1B2430') => ({ name: FONT, size: sz, bold, color: { argb: color } });
+  const put = (addr: string, v: any, font: any, al: any = {}, extra: any = {}) => { const c = ws.getCell(addr); c.value = v; c.font = font; c.alignment = { vertical: 'middle', ...al }; Object.assign(c, extra); return c; };
 
-  const set = (addr: string, v: any, size: number, o: any = {}) => {
-    const c = ws.getCell(addr); c.value = v; c.font = { name: FONT, family: 1, size, bold: !!o.bold };
-    c.alignment = { horizontal: o.h, vertical: o.v || 'middle', wrapText: o.wrap };
-    if (o.fmt) c.numFmt = o.fmt; if (o.border) c.border = box; return c;
-  };
-  // ส่วนหัว
-  if (P) { ws.mergeCells('D1:E1'); set('D1', 'เดือน/ปีภาษี', 18, { h: 'right' }); set('F1', new Date(Date.UTC(2500 + yy, mm - 1, 1)), 18, { h: 'left', fmt: 'mmm-yy' }); }
-  else { ws.mergeCells('D1:F1'); set('D1', 'เดือน/ปีภาษี', 18, { h: 'center' }); set('G1', new Date(Date.UTC(2500 + yy, mm - 1, 1)), 18, { h: 'left', fmt: 'mmm-yy' }); }
-  ws.mergeCells(P ? 'A3:I3' : 'A3:H3'); set('A3', P ? 'รายงานภาษีซื้อ' : 'รายงานภาษีขาย', 18, { h: 'center' });
-  [['A5', 'ชื่อผู้ประกอบการ', 'D5', COMPANY.name], ['A6', P ? 'ชื่อสถานประกอบการ' : 'ชื่อสถานผู้ประกอบการ', 'D6', COMPANY.name], ['A7', 'ที่อยู่สถานประกอบการ', 'D7', COMPANY.address]].forEach(([a, t, d, v], i) => {
-    set(a, t, lab); set(`C${5 + i}`, ':', 14, { h: 'center' }); set(d, v, lab, { h: 'left' });
+  ws.mergeCells('A1:J1'); put('A1', P ? 'รายงานภาษีซื้อ' : 'รายงานภาษีขาย', f(24, true, NAVY), { horizontal: 'center' }); ws.getRow(1).height = 34;
+  ws.mergeCells('A2:J2'); put('A2', `เดือนภาษี ${TH_MONTH_FULL[m - 1]} ${by}`, f(16), { horizontal: 'center' }); ws.getRow(2).height = 24;
+  ws.mergeCells('A4:G4'); put('A4', `ชื่อผู้ประกอบการ : ${COMPANY.name}`, f(14)); ws.mergeCells('H4:J4'); put('H4', `เลขประจำตัวผู้เสียภาษี : ${COMPANY.taxId}`, f(14), { horizontal: 'right' });
+  ws.mergeCells('A5:J5'); put('A5', `ที่อยู่สถานประกอบการ : ${COMPANY.address}`, f(14));
+  ws.mergeCells('A6:J6'); put('A6', `ใบกำกับภาษี${P ? 'ซื้อ' : 'ขาย'}ทั้งหมด ${rows.length} รายการ${P ? '' : ' (ใบลดหนี้แสดงเป็นยอดติดลบ)'}`, f(12, false, 'FF6B7787'));
+  [4, 5, 6].forEach((r) => (ws.getRow(r).height = 20));
+
+  // หัวตาราง
+  ws.getRow(8).height = 36;
+  COLS.forEach((c, i) => {
+    const cell = ws.getCell(8, i + 1);
+    cell.value = c.k === 'name' ? (P ? 'ชื่อผู้ขายสินค้า / ผู้ให้บริการ' : 'ชื่อผู้ซื้อสินค้า / ผู้รับบริการ') : c.h;
+    cell.font = f(14, true, 'FFFFFFFF'); cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NAVY } };
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }; cell.border = box;
   });
-  if (P) { ws.mergeCells('G5:I5'); set('G5', `       เลขประจำตัวผู้เสียภาษี : ${COMPANY.taxId}`, lab, { h: 'center' }); }
-  else set('H5', `เลขประจำตัวผู้เสียภาษี : ${COMPANY.taxId}`, lab, { h: 'left' });
+  ws.getRow(7).height = 6;
 
-  // หัวตาราง (ควบรวมแถว 9-10)
-  const heads: [string, string, string][] = P
-    ? [['A9', 'A10', 'ลำดับ'], ['B9', 'C10', 'วัน เดือน ปี'], ['D9', 'D10', 'ใบกำกับภาษีเลขที่'], ['E9', 'E10', 'เลขที่ออกใหม่'], ['F9', 'F10', 'ชื่อผู้ขายสินค้า / ผู้ให้บริการ'], ['G9', 'G10', 'สถานประกอบการ'], ['H9', 'H10', 'มูลค่าสินค้าหรือบริการ'], ['I9', 'I10', 'จำนวนเงินภาษีมูลค่าเพิ่ม']]
-    : [['A9', 'A10', 'ลำดับ'], ['B9', 'C10', 'วัน เดือน ปี'], ['D9', 'D10', 'ใบกำกับภาษีเลขที่'], ['E9', 'E10', 'เลขที่ออกใหม่'], ['F9', 'G10', 'ชื่อลูกค้า'], ['H9', 'H10', 'มูลค่าสินค้าหรือบริการ'], ['I9', 'I10', 'จำนวนเงินภาษีมูลค่าเพิ่ม']];
-  for (let r = 9; r <= 10; r++) for (let c = 1; c <= 9; c++) ws.getCell(r, c).border = box;
-  heads.forEach(([a, b, t]) => { ws.mergeCells(`${a}:${b}`); set(a, t, hdr, { h: 'center', wrap: true, border: true }); });
-
-  // เนื้อหา: เติมแถวว่างมีเส้นขอบเหมือนต้นฉบับ (ซื้อ 46 แถว / ขาย 48 แถว)
-  const n = Math.max(rows.length, P ? 46 : 48), first = 11, total = first + n;
-  for (let i = 0; i < n; i++) {
-    const r = first + i, x = rows[i];
-    ws.getRow(r).height = bodyH;
-    for (let c = 1; c <= 9; c++) ws.getCell(r, c).border = box;
-    if (!P) { ws.mergeCells(`B${r}:C${r}`); ws.mergeCells(`F${r}:G${r}`); }
-    set(`A${r}`, x ? i + 1 : null, body, { h: 'center', border: true });
-    set(`B${r}`, x ? toDate(x.doc_date) : null, body, { h: 'center', fmt: THDATE, border: true });
-    set(`D${r}`, x?.inv_no ?? null, body, { h: 'center', border: true });
-    set(`E${r}`, x?.ref_no ?? null, body, { h: 'center', border: true, fmt: P ? '@' : undefined });
-    set(`F${r}`, x?.partner_name ?? null, name, { h: 'left', border: true });
-    if (P) set(`G${r}`, x ? x.branch || 'สำนักงานใหญ่' : null, body, { h: 'center', border: true, fmt: '@' });
-    set(`H${r}`, x ? +x.base_amount : null, body, { h: P ? 'center' : undefined, fmt: ACC, border: true });
-    set(`I${r}`, x ? +x.vat_amount : null, body, { h: P ? 'center' : undefined, fmt: ACC, border: true });
-    if (x) { // คอลัมน์ตรวจสอบนอกพื้นที่พิมพ์ (VAT 7% คำนวณ และส่วนต่าง) เหมือนต้นฉบับ
-      set(`J${r}`, { formula: `H${r}*7/100`, result: +x.base_amount * 0.07 }, 15, { h: P ? 'center' : undefined, fmt: ACC });
-      set(`K${r}`, { formula: `+I${r}-J${r}`, result: +x.vat_amount - +x.base_amount * 0.07 }, 15, { h: P ? 'center' : undefined, fmt: ACC2 });
-    }
-  }
-  // แถวรวม
-  ws.getRow(total).height = P ? 21 : 20.25;
-  for (let c = 1; c <= 9; c++) ws.getCell(total, c).border = box;
-  ws.mergeCells(P ? `A${total}:F${total}` : `A${total}:G${total}`);
-  set(`A${total}`, P ? 'รวมทั้งสิ้น' : 'รวมทั้งสิ้น ', P ? 14 : 16, { bold: true, h: 'center', border: true });
-  const sum = (f: 'base_amount' | 'vat_amount') => rows.reduce((s, r) => s + +r[f], 0);
-  set(`H${total}`, { formula: `SUM(H${first}:H${total - 1})`, result: sum('base_amount') }, 16, { bold: true, fmt: ACC2, border: true });
-  set(`I${total}`, { formula: `SUM(I${first}:I${total - 1})`, result: sum('vat_amount') }, 16, { bold: true, fmt: ACC2, border: true });
-  if (P) set(`G${total}`, null, 16, { bold: true, h: 'center', fmt: '@', border: true });
-
-  ws.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printArea: `A1:${lastCol}${total}`, ...(P ? {} : { printTitlesRow: '1:10' }), margins: { left: 0.39, right: 0.39, top: 0.39, bottom: 0.39, header: 0.3, footer: 0.3 } };
+  const first = 9;
+  rows.forEach((x, i) => {
+    const r = first + i, ws_ = ws.getRow(r); ws_.height = 21;
+    const vals: any[] = [i + 1, toDate(x.doc_date), x.inv_no, x.ref_no, x.partner_name, x.tin || '', x.branch || 'สำนักงานใหญ่', +x.base_amount, +x.vat_amount, { formula: `H${r}+I${r}`, result: r2(+x.base_amount + +x.vat_amount) }];
+    vals.forEach((v, j) => {
+      const c = ws.getCell(r, j + 1); c.value = v; c.font = f(14); c.border = box;
+      const k = COLS[j].k;
+      c.alignment = { vertical: 'middle', horizontal: k === 'name' ? 'left' : k === 'base' || k === 'vat' || k === 'total' ? 'right' : 'center' };
+      if (k === 'date') c.numFmt = THDATE; if (k === 'base' || k === 'vat' || k === 'total') c.numFmt = NUM; if (k === 'tin' || k === 'ref') c.numFmt = '@';
+      if (i % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BAND } };
+    });
+  });
+  const last = Math.max(first, first + rows.length - 1), total = first + Math.max(rows.length, 1);
+  ws.getRow(total).height = 26;
+  ws.mergeCells(`A${total}:G${total}`);
+  put(`A${total}`, 'รวมทั้งสิ้น', f(16, true), { horizontal: 'center' });
+  (['H', 'I', 'J'] as const).forEach((col) => {
+    const sum = r2(rows.reduce((s, x) => s + (col === 'H' ? +x.base_amount : col === 'I' ? +x.vat_amount : +x.base_amount + +x.vat_amount), 0));
+    const c = ws.getCell(`${col}${total}`); c.value = rows.length ? { formula: `SUM(${col}${first}:${col}${last})`, result: sum } : 0; c.font = f(16, true); c.numFmt = NUM; c.alignment = { horizontal: 'right', vertical: 'middle' };
+  });
+  for (let c = 1; c <= 10; c++) { const cell = ws.getCell(total, c); cell.border = { ...box, top: { style: 'medium', color: { argb: NAVY } } }; cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOT } }; }
+  ws.autoFilter = { from: { row: 8, column: 1 }, to: { row: Math.max(8, total - 1), column: 10 } };
+  ws.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '8:8', printArea: `A1:J${total}`, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 } };
+  ws.headerFooter = { oddFooter: '&C&"Angsana New"&12หน้า &P / &N' };
+  return { total, rows: rows.length };
 }
 
 export async function buildWorkbook(tm: string, purchase: XRow[], sales: XRow[]) {
   const ExcelJS: any = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
-  sheet(wb, 'purchase', tm, purchase); sheet(wb, 'sales', tm, sales);
+  wb.creator = COMPANY.name; wb.created = new Date();
+  const ws = wb.addWorksheet('สรุป', { views: [{ showGridLines: false }] });
+  const p = sheet(wb, 'purchase', tm, purchase);
+  const s = sheet(wb, 'sales', tm, sales);
+  // ชีตสรุป อ้างสูตรจาก 2 ชีตข้างบน
+  [34, 20, 20, 20].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+  const { m, by } = parseTm(tm);
+  const font = (sz: number, b = false, c = 'FF1B2430') => ({ name: FONT, size: sz, bold: b, color: { argb: c } });
+  ws.mergeCells('A1:D1'); Object.assign(ws.getCell('A1'), { value: `สรุปภาษีซื้อ-ขาย เดือนภาษี ${TH_MONTH_FULL[m - 1]} ${by}`, font: font(22, true, NAVY), alignment: { horizontal: 'center' } });
+  ws.getRow(1).height = 34;
+  ws.addRow([]);
+  const head = ws.addRow(['รายการ', 'จำนวนรายการ', 'มูลค่าสินค้า/บริการ', 'ภาษีมูลค่าเพิ่ม']);
+  head.height = 28; head.eachCell((c: any) => { c.font = font(14, true, 'FFFFFFFF'); c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: NAVY } }; c.alignment = { horizontal: 'center', vertical: 'middle' }; c.border = box; });
+  const sum = (rs: XRow[], k: 'base_amount' | 'vat_amount') => r2(rs.reduce((a, x) => a + +x[k], 0));
+  const line = (label: string, cnt: any, base: any, vat: any, bold = false) => {
+    const r = ws.addRow([label, cnt, base, vat]); r.height = 24;
+    r.eachCell((c: any, i: number) => { c.font = font(14, bold); c.border = box; c.alignment = { vertical: 'middle', horizontal: i === 1 ? 'left' : 'right' }; if (i > 2) c.numFmt = NUM; });
+    return r;
+  };
+  const sRow = `'ภาษีขาย'!`, pRow = `'ภาษีซื้อ'!`;
+  line('ภาษีขาย (รวมปรับใบลด/เพิ่มหนี้)', s.rows, { formula: `${sRow}H${s.total}`, result: sum(sales, 'base_amount') }, { formula: `${sRow}I${s.total}`, result: sum(sales, 'vat_amount') });
+  line('ภาษีซื้อ', p.rows, { formula: `${pRow}H${p.total}`, result: sum(purchase, 'base_amount') }, { formula: `${pRow}I${p.total}`, result: sum(purchase, 'vat_amount') });
+  const net = r2(sum(sales, 'vat_amount') - sum(purchase, 'vat_amount'));
+  const r = line('ภาษีขาย − ภาษีซื้อ (บวก = ต้องชำระ, ลบ = ชำระเกิน)', '', '', { formula: 'D4-D5', result: net }, true);
+  r.eachCell((c: any) => (c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: TOT } }));
+  ws.getCell('A8').value = 'ตัวเลขสรุปจากรายการที่บันทึกในระบบ ตรวจกับแบบ ภ.พ.30 จริงก่อนยื่น'; ws.getCell('A8').font = font(12, false, 'FF6B7787');
+  ws.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
   return wb;
 }
 
-/** ส่งออกไฟล์เดียวมี 2 ชีต (ภาษีซื้อ + ขาย) เหมือนไฟล์ต้นฉบับ ชื่อไฟล์: ภาษีซื้อ-ขายเดือน MM-YY.xlsx */
+/** ส่งออกไฟล์เดียว 3 ชีต (สรุป / ภาษีซื้อ / ภาษีขาย) */
 export async function exportMonth(tm: string, purchase: XRow[], sales: XRow[]) {
   const wb = await buildWorkbook(tm, purchase, sales);
   const buf = await wb.xlsx.writeBuffer();
