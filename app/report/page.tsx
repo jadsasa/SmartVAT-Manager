@@ -82,7 +82,7 @@ export default function ReportPage() {
   const { locked } = useLock(tm);
   const [data, setData] = useState<Record<Kind, Row[]>>({ purchase: [], sales: [] });
   const [view, setView] = useState<View>('list');
-  const [show, setShow] = useState<Show>('both');
+  const [show, setShow] = useState<Show>('purchase');
   const [q, setQ] = useState('');
   const [d1, setD1] = useState('');
   const [d2, setD2] = useState('');
@@ -139,8 +139,8 @@ export default function ReportPage() {
             {rs.map((r, i) => (
               <tr key={r.id}>
                 <td>{i + 1}</td><td style={{ whiteSpace: 'nowrap' }}>{thDate(r.doc_date)}</td>
-                <td>{r.inv_no}{r.cn && <span className="badge ml-2">ลด/เพิ่มหนี้</span>}</td><td>{r.partner_name}</td>
-                {!compact && P && <td className="muted">{r.branch}</td>}
+                <td style={{ whiteSpace: 'nowrap' }}>{r.inv_no}{r.cn && <span className="badge ml-2">ลด/เพิ่มหนี้</span>}</td><td title={r.partner_name} style={{ maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.partner_name}</td>
+                {!compact && P && <td className="muted" style={{ whiteSpace: 'nowrap' }}>{r.branch}</td>}
                 <td className="num" style={r.base < 0 ? { color: '#ff7a7a' } : undefined}>{money(r.base)}</td><td className="num" style={r.vat < 0 ? { color: '#ff7a7a' } : undefined}>{money(r.vat)}</td>
                 <td>{r.att && <button className="btn btn-sm btn-icon" aria-label="เปิดไฟล์แนบ" onClick={() => openAttachment(r.att!).catch((e) => setErr(e.message))}><Paperclip size={14} /></button>}</td>
               </tr>
@@ -177,9 +177,13 @@ export default function ReportPage() {
           {cards.map((c) => <div key={c.l} className="glass card-pad stat"><small>{c.l}</small><b>{money(c.v)}</b><small>{c.sub}</small></div>)}
         </div>
 
-        <div className="glass card-pad flex flex-wrap items-center gap-2">
+        <div className="glass card-pad space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
           <div className="tabs">{([['list', 'รายการ'], ['print', 'ตัวอย่างพิมพ์ A4']] as [View, string][]).map(([k, l]) => <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k)}>{l}</button>)}</div>
-          <div className="tabs">{([['both', view === 'list' ? 'ซื้อ+ขาย' : 'ทั้งสองฉบับ'], ['purchase', 'ภาษีซื้อ'], ['sales', 'ภาษีขาย']] as [Show, string][]).map(([k, l]) => <button key={k} className={show === k ? 'on' : ''} onClick={() => setShow(k)}>{l}</button>)}</div>
+          <div className="tabs">{([['purchase', 'ภาษีซื้อ'], ['sales', 'ภาษีขาย'], ['both', view === 'list' ? 'ซื้อ+ขาย (ต่อกัน)' : 'ทั้งสองฉบับ']] as [Show, string][]).map(([k, l]) => <button key={k} className={show === k ? 'on' : ''} onClick={() => setShow(k)}>{l}</button>)}</div>
+          <Link href="/vat30" className="btn btn-sm ml-auto" title="ไปหน้าสรุป ภ.พ.30 เพื่อล็อก/ปลดล็อกเดือน">{locked ? <><Lock size={14} />ล็อกแล้ว</> : <><LockOpen size={14} />ยังไม่ล็อก</>}</Link>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
           {view === 'list' ? (
             <>
               <div className="relative flex-1" style={{ minWidth: 200 }}><Search size={15} className="muted" style={{ position: 'absolute', left: 12, top: 13 }} /><input className="fld" style={{ paddingLeft: 34 }} placeholder="ค้นหาชื่อ / เลขใบกำกับ / เลขผู้เสียภาษี" value={q} onChange={(e) => setQ(e.target.value)} /></div>
@@ -193,14 +197,14 @@ export default function ReportPage() {
               <span className="hidden xl:block ml-auto text-xs muted">A4 แนวตั้ง · ปิด “ส่วนหัวและส่วนท้าย” · สเกล 100% · พิมพ์ทุกรายการ ไม่ขึ้นกับตัวกรอง</span>
             </>
           )}
-          <Link href="/vat30" className="btn btn-sm ml-auto" title="ไปหน้าสรุป ภ.พ.30 เพื่อล็อก/ปลดล็อกเดือน">{locked ? <><Lock size={14} />ล็อกแล้ว</> : <><LockOpen size={14} />ยังไม่ล็อก</>}</Link>
+          </div>
         </div>
         {err && <div className="text-sm err">โหลดข้อมูลไม่สำเร็จ: {err}</div>}
         {loading && <div className="text-sm muted">กำลังโหลด…</div>}
 
         {view === 'list' && (
-          <div className="grid gap-3" style={{ gridTemplateColumns: show === 'both' ? 'repeat(auto-fit,minmax(min(100%,520px),1fr))' : '1fr' }}>
-            {sheets.map((k) => <div key={k}>{ListTable({ kind: k, compact: show === 'both' })}</div>)}
+          <div className="grid gap-3" style={{ gridTemplateColumns: '1fr' }}>
+            {sheets.map((k) => <div key={k}>{ListTable({ kind: k, compact: true })}</div>)}
           </div>
         )}
       </div>
