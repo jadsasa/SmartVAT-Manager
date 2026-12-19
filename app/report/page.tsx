@@ -9,67 +9,55 @@ import { useTaxMonth } from '@/lib/useTaxMonth';
 import { useLock } from '@/lib/useLock';
 import { openAttachment } from '@/lib/attach';
 import { COMPANY } from '@/lib/vat';
-import { r2, money, TH_MONTH, thDateShort as thDate } from '@/lib/format';
+import { r2, money, TH_MONTH_FULL, thDateShort as thDate } from '@/lib/format';
 
 type Kind = 'purchase' | 'sales';
 type Row = { id: string; ref_no: string; doc_date: string; inv_no: string; partner_name: string; branch: string; tin: string; base: number; vat: number; att: string | null; cn: boolean };
 type View = 'list' | 'print';
 type Show = Kind | 'both';
 
-const MIN_ROWS: Record<Kind, number> = { purchase: 46, sales: 48 };
-const ROW_MM: Record<Kind, number> = { purchase: 4.8, sales: 4.7 };
 const FONT = '"Angsana New","AngsanaUPC","TH Sarabun New",Sarabun,"Noto Serif Thai",serif';
-const cell = 'border border-black px-1 py-0 align-middle leading-none overflow-hidden';
 const sum = (rs: Row[], k: 'base' | 'vat') => r2(rs.reduce((s, r) => s + r[k], 0));
 const dayOf = (iso: string) => +iso.slice(8, 10);
 
-/** คอลัมน์ของกระดาษ A4: [หัวคอลัมน์, ความกว้าง %, ชนิด] */
+const NAVY = '#1f3a5f';
+/** คอลัมน์เดียวกับไฟล์ Excel: [หัวคอลัมน์, ความกว้าง %, ชนิด] */
 function columns(kind: Kind, tin: boolean) {
   const P = kind === 'purchase';
-  const cols: [string, number, string][] = P
-    ? [['ลำดับ', 4.3, 'no'], ['วัน เดือน ปี', 9, 'date'], ['ใบกำกับภาษีเลขที่', 18, 'inv'], ['เลขที่ออกใหม่', 8.5, 'ref'], ['ชื่อผู้ขายสินค้า / ผู้ให้บริการ', tin ? 17.5 : 29.5, 'name']]
-    : [['ลำดับ', 4.7, 'no'], ['วัน เดือน ปี', 11.2, 'date'], ['ใบกำกับภาษีเลขที่', 14, 'inv'], ['เลขที่ออกใหม่', 10.5, 'ref'], ['ชื่อผู้ซื้อสินค้า / ผู้รับบริการ', tin ? 23 : 35, 'name']];
-  if (tin) cols.push(['เลขประจำตัวผู้เสียภาษี', 12, 'tin']);
-  if (P) cols.push(['สถานประกอบการ', 11.5, 'branch']);
-  cols.push(['มูลค่าสินค้าหรือบริการ', P ? 10.7 : 13.5, 'base'], ['จำนวนเงินภาษีมูลค่าเพิ่ม', P ? 8.5 : 11.1, 'vat']);
+  const cols: [string, number, string][] = [['ลำดับ', 4.5, 'no'], ['วัน เดือน ปี', 8.5, 'date'], ['ใบกำกับภาษีเลขที่', 14, 'inv'], ['เลขที่ออกใหม่', 7, 'ref'], [P ? 'ชื่อผู้ขายสินค้า / ผู้ให้บริการ' : 'ชื่อผู้ซื้อสินค้า / ผู้รับบริการ', tin ? 18.5 : 29.5, 'name']];
+  if (tin) cols.push(['เลขประจำตัวผู้เสียภาษี', 11, 'tin']);
+  cols.push(['สถานประกอบการ', 9.5, 'branch'], ['มูลค่าสินค้าหรือบริการ', 9.5, 'base'], ['ภาษีมูลค่าเพิ่ม', 8, 'vat'], ['รวมทั้งสิ้น', 9.5, 'total']);
   return cols;
 }
 
 function Sheet({ kind, rows, m, by, tin }: { kind: Kind; rows: Row[]; m: number; by: number; tin: boolean }) {
   const P = kind === 'purchase';
   const cols = columns(kind, tin);
-  const blanks = Math.max(0, MIN_ROWS[kind] - rows.length);
-  const h = `${ROW_MM[kind]}mm`;
   const val = (r: Row, i: number, k: string) =>
-    k === 'no' ? i + 1 : k === 'date' ? thDate(r.doc_date) : k === 'inv' ? r.inv_no : k === 'ref' ? r.ref_no : k === 'name' ? r.partner_name : k === 'tin' ? r.tin : k === 'branch' ? r.branch : k === 'base' ? money(r.base) : money(r.vat);
+    k === 'no' ? i + 1 : k === 'date' ? thDate(r.doc_date) : k === 'inv' ? r.inv_no : k === 'ref' ? r.ref_no : k === 'name' ? r.partner_name : k === 'tin' ? r.tin : k === 'branch' ? r.branch : k === 'base' ? money(r.base) : k === 'vat' ? money(r.vat) : money(r.base + r.vat);
+  const line = '1px solid #b7c3d3';
   return (
-    <div className="report-sheet mx-auto bg-white text-black shadow-lg" style={{ width: '194mm', minWidth: '194mm', padding: '6mm 4mm', fontFamily: FONT, fontSize: '14pt' }}>
-      <div className="flex items-center justify-center gap-3" style={{ fontSize: '18pt', height: '8mm' }}><span>เดือน/ปีภาษี</span><span>{TH_MONTH[m - 1]}-{String(by % 100).padStart(2, '0')}</span></div>
-      <div className="text-center" style={{ fontSize: '18pt', height: '7mm', lineHeight: '7mm' }}>{P ? 'รายงานภาษีซื้อ' : 'รายงานภาษีขาย'}</div>
-      <table className="w-full" style={{ fontSize: '14pt', margin: '1.5mm 0' }}>
-        <colgroup><col style={{ width: '30mm' }} /><col style={{ width: '4mm' }} /><col /><col style={{ width: '66mm' }} /></colgroup>
-        <tbody>
-          <tr style={{ height: '5.5mm' }}><td>ชื่อผู้ประกอบการ</td><td>:</td><td>{COMPANY.name}</td><td>เลขประจำตัวผู้เสียภาษี : {COMPANY.taxId}</td></tr>
-          <tr style={{ height: '5.5mm' }}><td>ชื่อสถานประกอบการ</td><td>:</td><td colSpan={2}>{COMPANY.name}</td></tr>
-          <tr style={{ height: '5.5mm' }}><td>ที่อยู่สถานประกอบการ</td><td>:</td><td colSpan={2}>{COMPANY.address}</td></tr>
-        </tbody>
-      </table>
-      <table className="w-full" style={{ tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '13pt', lineHeight: 1 }}>
+    <div className="report-sheet mx-auto shadow-lg" style={{ width: '277mm', minWidth: '277mm', padding: '8mm 8mm', fontFamily: FONT, fontSize: '14pt' }}>
+      <div className="text-center font-bold" style={{ fontSize: '24pt', color: NAVY, lineHeight: 1.2 }}>{P ? 'รายงานภาษีซื้อ' : 'รายงานภาษีขาย'}</div>
+      <div className="text-center" style={{ fontSize: '16pt', marginBottom: '4mm' }}>เดือนภาษี {TH_MONTH_FULL[m - 1]} {by}</div>
+      <div className="flex justify-between" style={{ fontSize: '13pt' }}><span>ชื่อผู้ประกอบการ : {COMPANY.name}</span><span>เลขประจำตัวผู้เสียภาษี : {COMPANY.taxId}</span></div>
+      <div style={{ fontSize: '13pt' }}>ที่อยู่สถานประกอบการ : {COMPANY.address}</div>
+      <div style={{ fontSize: '11pt', color: '#6b7787', marginBottom: '2mm' }}>ใบกำกับภาษี{P ? 'ซื้อ' : 'ขาย'}ทั้งหมด {rows.length} รายการ{P ? '' : ' (ใบลดหนี้แสดงเป็นยอดติดลบ)'}</div>
+      <table className="w-full" style={{ tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '12.5pt' }}>
         <colgroup>{cols.map((c, i) => <col key={i} style={{ width: `${c[1]}%` }} />)}</colgroup>
-        <thead><tr style={{ height: '10mm' }}>{cols.map((c, i) => <th key={i} className={`${cell} font-normal text-center`}>{c[0]}</th>)}</tr></thead>
+        <thead><tr style={{ height: '11mm' }}>{cols.map((c, i) => <th key={i} className="font-normal text-center" style={{ background: NAVY, color: '#fff', border: line, lineHeight: 1.1, padding: '0 1mm' }}>{c[0]}</th>)}</tr></thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={r.id} style={{ height: h }}>
+            <tr key={r.id} style={{ height: '7mm', background: i % 2 ? '#f1f5fa' : '#fff' }}>
               {cols.map((c, j) => (
-                <td key={j} className={`${cell} whitespace-nowrap ${c[2] === 'base' || c[2] === 'vat' ? 'text-right' : c[2] === 'name' ? 'text-left' : 'text-center'}`} style={c[2] === 'inv' && r.inv_no.length > 16 ? { fontSize: '12pt' } : undefined}>{val(r, i, c[2])}</td>
+                <td key={j} className={`whitespace-nowrap overflow-hidden ${c[2] === 'base' || c[2] === 'vat' || c[2] === 'total' ? 'text-right' : c[2] === 'name' ? 'text-left' : 'text-center'}`} style={{ border: line, padding: '0 1.5mm', fontSize: ['inv', 'name', 'tin'].includes(c[2]) ? '11.5pt' : undefined, color: (c[2] === 'base' && r.base < 0) || (c[2] === 'vat' && r.vat < 0) ? '#c00000' : undefined }}>{val(r, i, c[2])}</td>
               ))}
             </tr>
           ))}
-          {Array.from({ length: blanks }).map((_, i) => <tr key={`b${i}`} style={{ height: h }}>{cols.map((_, j) => <td key={j} className={cell}>&nbsp;</td>)}</tr>)}
-          <tr style={{ height: '7mm' }}>
-            <td colSpan={cols.length - 2} className={`${cell} text-center font-bold`} style={{ fontSize: '15pt' }}>รวมทั้งสิ้น</td>
-            <td className={`${cell} text-right font-bold`} style={{ fontSize: '15pt' }}>{money(sum(rows, 'base'))}</td>
-            <td className={`${cell} text-right font-bold`} style={{ fontSize: '15pt' }}>{money(sum(rows, 'vat'))}</td>
+          {!rows.length && <tr><td colSpan={cols.length} className="text-center" style={{ border: line, height: '10mm' }}>ไม่มีรายการในเดือนนี้</td></tr>}
+          <tr style={{ height: '9mm', background: '#dce6f2' }}>
+            <td colSpan={cols.length - 3} className="text-center font-bold" style={{ border: line, borderTop: `2px solid ${NAVY}`, fontSize: '15pt' }}>รวมทั้งสิ้น</td>
+            {[sum(rows, 'base'), sum(rows, 'vat'), r2(sum(rows, 'base') + sum(rows, 'vat'))].map((v, i) => <td key={i} className="text-right font-bold" style={{ border: line, borderTop: `2px solid ${NAVY}`, padding: '0 1.5mm', fontSize: '14pt' }}>{money(v)}</td>)}
           </tr>
         </tbody>
       </table>
@@ -86,7 +74,7 @@ export default function ReportPage() {
   const [q, setQ] = useState('');
   const [d1, setD1] = useState('');
   const [d2, setD2] = useState('');
-  const [tin, setTin] = useState(false);
+  const [tin, setTin] = useState(true);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState('');
 
@@ -157,7 +145,7 @@ export default function ReportPage() {
   return (
     <AppShell title="รายงานภาษี" sub={`ภาษีซื้อ-ขาย เดือนภาษี ${tm}`} actions={<MonthPicker m={m} by={by} setM={setM} setBy={setBy} />}>
       <style>{`
-        @page { size: A4 portrait; margin: 8mm; }
+        @page { size: A4 landscape; margin: 8mm; }
         @media print {
           body * { visibility: hidden !important; }
           #report-print, #report-print * { visibility: visible !important; }
@@ -165,9 +153,11 @@ export default function ReportPage() {
           #report-print .report-sheet { box-shadow: none !important; padding: 0 !important; width: 100% !important; min-width: 0 !important; page-break-after: always; break-after: page; }
           #report-print .report-sheet:last-child { page-break-after: auto; break-after: auto; }
           html, body { background: #fff !important; }
+          .report-sheet { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         }
-        .report-sheet, .report-sheet * { color: #000 !important; }
-        .report-sheet { background: #fff !important; }
+        .report-sheet { background: #fff; color: #1b2430; }
+        .report-sheet td { color: #1b2430; }
+        .report-sheet th { color: #fff; }
         .report-sheet thead { display: table-header-group; }
         .report-sheet tr { break-inside: avoid; }
       `}</style>
@@ -194,7 +184,7 @@ export default function ReportPage() {
             <>
               <label className="text-sm flex items-center gap-2"><input type="checkbox" checked={tin} onChange={(e) => setTin(e.target.checked)} />แสดงเลขประจำตัวผู้เสียภาษีของคู่ค้า</label>
               <button onClick={() => window.print()} className="btn btn-pri"><Printer size={16} /> พิมพ์ / บันทึกเป็น PDF</button>
-              <span className="hidden xl:block ml-auto text-xs muted">A4 แนวตั้ง · ปิด “ส่วนหัวและส่วนท้าย” · สเกล 100% · พิมพ์ทุกรายการ ไม่ขึ้นกับตัวกรอง</span>
+              <span className="hidden xl:block ml-auto text-xs muted">A4 แนวนอน · ปิด “ส่วนหัวและส่วนท้าย” · สเกล 100% · พิมพ์ทุกรายการ ไม่ขึ้นกับตัวกรอง</span>
             </>
           )}
           </div>
