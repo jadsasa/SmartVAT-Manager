@@ -8,13 +8,12 @@ const NAVY = 'FF1F3A5F', BAND = 'FFF1F5FA', TOT = 'FFDCE6F2', LINE = 'FFB7C3D3';
 const thin = { style: 'thin', color: { argb: LINE } } as const;
 const box = { top: thin, left: thin, bottom: thin, right: thin };
 const NUM = '#,##0.00;[Red]-#,##0.00;"-"';
-const THDATE = '[$-1870000]d/mm/yyyy;@';
-const toDate = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const thText = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return `${d}/${String(m).padStart(2, '0')}/${y + 543}`; };
 
 const COLS = [
-  { k: 'no', h: 'ลำดับ', w: 7 }, { k: 'date', h: 'วัน เดือน ปี', w: 13 }, { k: 'inv', h: 'ใบกำกับภาษีเลขที่', w: 24 },
-  { k: 'ref', h: 'เลขที่ออกใหม่', w: 12 }, { k: 'name', h: '', w: 40 }, { k: 'tin', h: 'เลขประจำตัวผู้เสียภาษี', w: 19 },
-  { k: 'branch', h: 'สถานประกอบการ', w: 15 }, { k: 'base', h: 'มูลค่าสินค้าหรือบริการ', w: 17 }, { k: 'vat', h: 'ภาษีมูลค่าเพิ่ม', w: 15 }, { k: 'total', h: 'รวมทั้งสิ้น', w: 17 },
+  { k: 'no', h: 'ลำดับ', w: 8 }, { k: 'date', h: 'วัน เดือน ปี', w: 17 }, { k: 'inv', h: 'ใบกำกับภาษีเลขที่', w: 32 },
+  { k: 'ref', h: 'เลขที่ออกใหม่', w: 14 }, { k: 'name', h: '', w: 46 }, { k: 'tin', h: 'เลขประจำตัวผู้เสียภาษี', w: 23 },
+  { k: 'branch', h: 'สถานประกอบการ', w: 19 }, { k: 'base', h: 'มูลค่าสินค้าหรือบริการ', w: 21 }, { k: 'vat', h: 'ภาษีมูลค่าเพิ่ม', w: 18 }, { k: 'total', h: 'รวมทั้งสิ้น', w: 20 },
 ] as const;
 
 function sheet(wb: any, kind: 'purchase' | 'sales', tm: string, rows: XRow[]) {
@@ -33,7 +32,7 @@ function sheet(wb: any, kind: 'purchase' | 'sales', tm: string, rows: XRow[]) {
   [4, 5, 6].forEach((r) => (ws.getRow(r).height = 20));
 
   // หัวตาราง
-  ws.getRow(8).height = 36;
+  ws.getRow(8).height = 40;
   COLS.forEach((c, i) => {
     const cell = ws.getCell(8, i + 1);
     cell.value = c.k === 'name' ? (P ? 'ชื่อผู้ขายสินค้า / ผู้ให้บริการ' : 'ชื่อผู้ซื้อสินค้า / ผู้รับบริการ') : c.h;
@@ -45,12 +44,12 @@ function sheet(wb: any, kind: 'purchase' | 'sales', tm: string, rows: XRow[]) {
   const first = 9;
   rows.forEach((x, i) => {
     const r = first + i, ws_ = ws.getRow(r); ws_.height = 21;
-    const vals: any[] = [i + 1, toDate(x.doc_date), x.inv_no, x.ref_no, x.partner_name, x.tin || '', x.branch || 'สำนักงานใหญ่', +x.base_amount, +x.vat_amount, { formula: `H${r}+I${r}`, result: r2(+x.base_amount + +x.vat_amount) }];
+    const vals: any[] = [i + 1, thText(x.doc_date), x.inv_no, x.ref_no, x.partner_name, x.tin || '', x.branch || 'สำนักงานใหญ่', +x.base_amount, +x.vat_amount, { formula: `H${r}+I${r}`, result: r2(+x.base_amount + +x.vat_amount) }];
     vals.forEach((v, j) => {
       const c = ws.getCell(r, j + 1); c.value = v; c.font = f(14); c.border = box;
       const k = COLS[j].k;
-      c.alignment = { vertical: 'middle', horizontal: k === 'name' ? 'left' : k === 'base' || k === 'vat' || k === 'total' ? 'right' : 'center' };
-      if (k === 'date') c.numFmt = THDATE; if (k === 'base' || k === 'vat' || k === 'total') c.numFmt = NUM; if (k === 'tin' || k === 'ref') c.numFmt = '@';
+      c.alignment = { vertical: 'middle', shrinkToFit: ['inv', 'name', 'tin', 'branch'].includes(k), horizontal: k === 'name' ? 'left' : k === 'base' || k === 'vat' || k === 'total' ? 'right' : 'center' };
+      if (k === 'date') c.numFmt = '@'; if (k === 'base' || k === 'vat' || k === 'total') c.numFmt = NUM; if (k === 'tin' || k === 'ref') c.numFmt = '@';
       if (i % 2) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BAND } };
     });
   });
