@@ -24,9 +24,9 @@ const NAVY = '#1f3a5f';
 /** คอลัมน์เดียวกับไฟล์ Excel: [หัวคอลัมน์, ความกว้าง %, ชนิด] */
 function columns(kind: Kind, tin: boolean) {
   const P = kind === 'purchase';
-  const cols: [string, number, string][] = [['ลำดับ', 4.5, 'no'], ['วัน เดือน ปี', 8.5, 'date'], ['ใบกำกับภาษีเลขที่', 14, 'inv'], ['เลขที่ออกใหม่', 7, 'ref'], [P ? 'ชื่อผู้ขายสินค้า / ผู้ให้บริการ' : 'ชื่อผู้ซื้อสินค้า / ผู้รับบริการ', tin ? 18.5 : 29.5, 'name']];
-  if (tin) cols.push(['เลขประจำตัวผู้เสียภาษี', 11, 'tin']);
-  cols.push(['สถานประกอบการ', 9.5, 'branch'], ['มูลค่าสินค้าหรือบริการ', 9.5, 'base'], ['ภาษีมูลค่าเพิ่ม', 8, 'vat'], ['รวมทั้งสิ้น', 9.5, 'total']);
+  const cols: [string, number, string][] = [['ลำดับ', 4, 'no'], ['วัน เดือน ปี', 8.5, 'date'], ['ใบกำกับภาษีเลขที่', 15, 'inv'], ['เลขที่ออกใหม่', 6.5, 'ref'], [P ? 'ชื่อผู้ขายสินค้า / ผู้ให้บริการ' : 'ชื่อผู้ซื้อสินค้า / ผู้รับบริการ', tin ? 17.5 : 30, 'name']];
+  if (tin) cols.push(['เลขประจำตัวผู้เสียภาษี', 12.5, 'tin']);
+  cols.push(['สถานประกอบการ', 9, 'branch'], ['มูลค่าสินค้าหรือบริการ', 9.5, 'base'], ['ภาษีมูลค่าเพิ่ม', 8, 'vat'], ['รวมทั้งสิ้น', 9.5, 'total']);
   return cols;
 }
 
@@ -51,7 +51,7 @@ function Sheet({ kind, rows, m, by, tin }: { kind: Kind; rows: Row[]; m: number;
           {rows.map((r, i) => (
             <tr key={r.id} style={{ height: '7mm', background: i % 2 ? '#f1f5fa' : '#fff' }}>
               {cols.map((c, j) => (
-                <td key={j} className={`${c[2] === 'name' ? 'break-words' : 'whitespace-nowrap'} overflow-hidden ${c[2] === 'base' || c[2] === 'vat' || c[2] === 'total' ? 'text-right' : c[2] === 'name' ? 'text-left' : 'text-center'}`} style={{ border: line, fontSize: ['inv', 'name', 'tin'].includes(c[2]) ? '11.5pt' : undefined, lineHeight: c[2] === 'name' ? 1.15 : undefined, padding: c[2] === 'name' ? '0.6mm 1.5mm' : '0 1.5mm', color: (c[2] === 'base' && r.base < 0) || (c[2] === 'vat' && r.vat < 0) ? '#c00000' : undefined }}>{val(r, i, c[2])}</td>
+                <td key={j} className={`${c[2] === 'name' ? 'break-words' : 'whitespace-nowrap'} overflow-hidden ${c[2] === 'base' || c[2] === 'vat' || c[2] === 'total' ? 'text-right' : c[2] === 'name' ? 'text-left' : 'text-center'}`} style={{ border: line, fontSize: c[2] === 'tin' || c[2] === 'inv' ? '10.5pt' : c[2] === 'name' ? '11.5pt' : undefined, lineHeight: c[2] === 'name' ? 1.15 : undefined, padding: c[2] === 'name' ? '0.6mm 1.5mm' : '0 1.5mm', color: (c[2] === 'base' && r.base < 0) || (c[2] === 'vat' && r.vat < 0) ? '#c00000' : undefined }}>{val(r, i, c[2])}</td>
               ))}
             </tr>
           ))}
