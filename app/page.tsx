@@ -128,18 +128,16 @@ export default function Dashboard() {
       <MonthPicker m={m} by={by} setM={setM} setBy={setBy} /></>}>
       {err && <p className="text-sm err">{err}</p>}
       {v !== 'table' && cards}
-      {v !== 'table' && (
-        <section className="glass card-pad">
+      {v !== 'table' && (<div className="flex flex-wrap gap-3 items-stretch">
+        <section className="glass card-pad" style={{ flex: '2 1 440px', minWidth: 0 }}>
           <div className="flex items-center justify-between mb-2"><b>ภาษีขาย vs ภาษีซื้อ 6 เดือนล่าสุด</b>
             <span className="text-xs muted"><i style={{ background: 'var(--accent)' }} className="inline-block w-3 h-3 rounded mr-1" />ขาย <i style={{ background: 'var(--muted)' }} className="inline-block w-3 h-3 rounded ml-3 mr-1" />ซื้อ</span></div>
-          <Chart data={mons} h={v === 'chart' ? 340 : 220} />
+          <Chart data={mons} h={v === 'chart' ? 340 : 240} />
         </section>
-      )}
-      {v !== 'table' && (
-        <section className="glass card-pad space-y-3"><b>สัดส่วนยอดขายตามลูกค้า เดือนนี้</b>
-          {share.length ? <Donut data={share} total={r2(share.reduce((a, x) => a + x.v, 0))} /> : <p className="text-sm muted">ยังไม่มีรายการขาย</p>}
+        <section className="glass card-pad space-y-3" style={{ flex: '1 1 300px', minWidth: 0 }}><b>สัดส่วนยอดขายตามลูกค้า เดือนนี้</b>
+          {share.length ? <Donut data={share} total={r2(share.reduce((a, x) => a + x.v, 0))} size={210} /> : <p className="text-sm muted">ยังไม่มีรายการขาย</p>}
         </section>
-      )}
+      </div>)}
       {v === 'table' && (
         <section className="glass tbl-wrap">
           <table className="tbl"><thead><tr><th>เดือน</th><th className="num">ยอดขาย</th><th className="num">ภาษีขาย</th><th className="num">ยอดซื้อ</th><th className="num">ภาษีซื้อ</th><th className="num">สุทธิ</th></tr></thead>
