@@ -1,0 +1,318 @@
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600&family=Prompt:wght@500;600&family=Sarabun:wght@400;500;600&family=Kanit:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap");
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --bg: #0b1018;
+  --panel: #131b27;
+  --panel2: #192433;
+  --line: #263449;
+  --text: #e8edf5;
+  --muted: #92a1b7;
+  --green: #50d6ad;
+  --pink: #e9a2db;
+  --gold: #f2bd67;
+  --blue: #81b9ff;
+}
+
+body {
+  background: radial-gradient(ellipse at 80% 0, #172438 0, transparent 42%), var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  font-family: "Noto Sans Thai", system-ui, sans-serif;
+}
+h1, h2, h3 { font-family: "Prompt", "Noto Sans Thai", system-ui, sans-serif; }
+
+input, select, textarea {
+  color-scheme: dark;
+}
+
+/* ===== Glassmorphism (CSS variables) ===== */
+:root {
+  --accent: #50d6ad;
+  --g-radius: 20px;
+  --g-blob1: color-mix(in srgb, var(--accent) 55%, transparent);
+  --g-blob2: rgba(80, 130, 255, .50);
+  --g-blob3: rgba(255, 150, 90, .38);
+  --g-fill: rgba(255, 255, 255, .09);
+  --g-fill-strong: rgba(19, 27, 39, .85);
+  --g-line: rgba(255, 255, 255, .16);
+  --g-shadow: 0 12px 34px rgba(0, 0, 0, .38);
+  --g-ink: #23324a;
+  --blur: 20px;
+}
+body { background: var(--bg); position: relative; }
+/* พื้นหลัง Animated Radial-Gradient */
+body::before {
+  content: ""; position: fixed; inset: -25%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(38% 38% at 18% 22%, var(--g-blob1), transparent 62%),
+    radial-gradient(34% 34% at 82% 18%, var(--g-blob2), transparent 60%),
+    radial-gradient(40% 40% at 70% 82%, var(--g-blob3), transparent 62%),
+    radial-gradient(30% 30% at 22% 80%, var(--g-blob2), transparent 60%);
+  animation: g-drift 22s ease-in-out infinite alternate;
+}
+@keyframes g-drift {
+  0%   { transform: translate3d(-3%, -2%, 0) rotate(0deg) scale(1); }
+  50%  { transform: translate3d(3%, 2%, 0) rotate(8deg) scale(1.08); }
+  100% { transform: translate3d(-2%, 3%, 0) rotate(-6deg) scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
+
+/* การ์ด/แผงเดิมของแอป → กระจกเบลอ */
+[class*="bg-[#131b27]"], [class*="bg-[#101824]"], [class*="bg-[#0f1722]"], .glass {
+  background-color: var(--g-fill) !important;
+  border-color: var(--g-line) !important;
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(140%);
+  backdrop-filter: blur(var(--blur)) saturate(140%);
+}
+[class*="bg-[#131b27]"], .glass { box-shadow: var(--g-shadow), inset 0 1px 0 rgba(255,255,255,.18); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [class*="bg-[#131b27]"], [class*="bg-[#101824]"], [class*="bg-[#0f1722]"], .glass { background-color: var(--g-fill-strong) !important; }
+}
+
+/* ===== เมนูข้างแบบ Glass + ไอคอนการ์ตูน SVG ===== */
+.vnav-ico { width: 28px; height: 28px; flex: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.25)); }
+.vnav-ico g { stroke: var(--g-ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.vnav { position: fixed; z-index: 40; display: flex; flex-direction: column; gap: 4px; border-radius: var(--g-radius); overflow-y: auto; scrollbar-width: none;
+  -webkit-backdrop-filter: blur(var(--blur)) saturate(140%); backdrop-filter: blur(var(--blur)) saturate(140%); }
+.vnav::-webkit-scrollbar { display: none; }
+.vbrand { display: none; align-items: center; gap: 10px; padding: 4px 8px 14px; font-family: "Prompt", sans-serif; font-weight: 600; font-size: 1.05rem; }
+.vtile { width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center; flex: none; background: var(--g-fill-strong); border: 1px solid var(--g-line); }
+.vitem { display: flex; align-items: center; gap: 12px; width: 100%; padding: 9px 12px; border-radius: calc(var(--g-radius) * .8); border: 1px solid transparent; background: transparent; color: var(--text); font: inherit; font-size: 14px; cursor: pointer; text-align: left; transition: background .2s, transform .2s; }
+.vitem:hover { background: var(--g-fill); transform: translateY(-1px); }
+.vitem.on { background: var(--g-fill-strong); border-color: var(--g-line); font-weight: 600; }
+.vitem:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* คอมพิวเตอร์ ≥960: แถบข้างมีป้ายชื่อ */
+@media (min-width: 960px) {
+  .vnav { left: 16px; top: 16px; bottom: 16px; width: 248px; padding: 14px 12px; }
+  .vbrand { display: flex; }
+  body { padding-left: 280px; }
+}
+/* แท็บเล็ต 640-959: แถบไอคอน */
+@media (min-width: 640px) and (max-width: 959px) {
+  .vnav { left: 12px; top: 12px; bottom: 12px; width: 92px; padding: 8px; }
+  .vitem { flex-direction: column; justify-content: center; gap: 2px; padding: 8px 4px; font-size: 11px; text-align: center; }
+  body { padding-left: 116px; }
+}
+/* มือถือ <640: เมนูล่าง */
+@media (max-width: 639px) {
+  body { padding-bottom: 88px; }
+  .vnav { left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 8px; gap: 4px; background: var(--g-fill-strong) !important; }
+  .vitem { flex: none; flex-direction: column; justify-content: center; width: auto; min-width: 66px; gap: 2px; padding: 8px 10px; font-size: 12px; white-space: nowrap; }
+}
+/* ===== โทนสีหลักที่เลือกเองได้ (แทนสีเขียวมิ้นต์เดิม) ===== */
+[class~="bg-[#50d6ad]"] { background-color: var(--accent) !important; }
+[class~="text-[#50d6ad]"] { color: var(--accent) !important; }
+[class~="border-[#50d6ad]"] { border-color: var(--accent) !important; }
+
+/* ===== ความโค้งมุม + ปิดการเคลื่อนไหว ===== */
+html[data-radius="sharp"] { --g-radius: 6px; }
+html[data-radius="medium"] { --g-radius: 20px; }
+html[data-radius="round"] { --g-radius: 32px; }
+[class*="bg-[#131b27]"], .glass { border-radius: var(--g-radius) !important; }
+html[data-motion="off"] body::before { animation: none; }
+
+/* ===== สไตล์: Aurora ===== */
+html[data-style="aurora"] {
+  --g-blob1: color-mix(in srgb, var(--accent) 75%, transparent);
+  --g-blob2: rgba(150, 90, 255, .62);
+  --g-blob3: rgba(255, 90, 170, .50);
+  --g-fill: rgba(255, 255, 255, .06);
+  --g-line: rgba(255, 255, 255, .24);
+}
+html[data-style="aurora"] body::before { animation-duration: 14s; filter: saturate(1.25); }
+
+/* ===== สไตล์: Classic (พื้นทึบ) ===== */
+html[data-style="solid"] body::before { display: none; }
+html[data-style="solid"] .glass, html[data-style="solid"] [class*="bg-[#131b27]"], html[data-style="solid"] [class*="bg-[#101824]"], html[data-style="solid"] [class*="bg-[#0f1722]"] {
+  background-color: var(--panel) !important; border-color: var(--line) !important; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html[data-style="solid"] .vitem.on { background: var(--panel2); border-color: var(--line); }
+html[data-style="solid"] .vnav { background: var(--panel) !important; }
+
+/* ===== สไตล์: Claymorphism (รูปทรงนูนนุ่ม — ใช้ได้ทั้งโหมดมืดและสว่าง) ===== */
+html[data-style="clay"] { --g-shadow: 8px 8px 20px rgba(0, 0, 0, .45), -6px -6px 16px rgba(255, 255, 255, .06); --g-fill-strong: #1a2434; }
+html[data-style="clay"][data-mode="light"] { --g-fill-strong: #f6f4ff; }
+html[data-style="clay"] body::before { animation-duration: 40s; }
+html[data-style="clay"] .glass, html[data-style="clay"] [class*="bg-[#131b27]"], html[data-style="clay"] [class*="bg-[#101824]"], html[data-style="clay"] [class*="bg-[#0f1722]"] {
+  background-color: var(--g-fill-strong) !important; box-shadow: var(--g-shadow); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html[data-style="clay"] [class~="bg-[#50d6ad]"] { box-shadow: 4px 4px 10px rgba(0,0,0,.3), -3px -3px 8px rgba(255,255,255,.12); }
+html[data-style="clay"][data-mode="light"] { --g-shadow: 10px 10px 24px rgba(120, 110, 170, .28), -8px -8px 20px rgba(255, 255, 255, .95); }
+html[data-style="clay"][data-mode="light"] [class~="bg-[#50d6ad]"] { box-shadow: 4px 4px 10px rgba(120,110,170,.3), -3px -3px 8px rgba(255,255,255,.8); }
+
+/* ===== โหมดสว่าง (ใช้ได้กับทุกสไตล์) ===== */
+html[data-mode="light"] {
+  color-scheme: light;
+  --bg: #eef1f8; --panel: #ffffff; --panel2: #f1f4fb; --line: #d5dcea;
+  --text: #1f2a44; --muted: #5d6b86; --g-ink: #1f2a44;
+  --g-blob1: color-mix(in srgb, var(--accent) 40%, transparent);
+  --g-blob2: rgba(110, 150, 255, .38); --g-blob3: rgba(255, 160, 120, .32);
+  --g-fill: rgba(255, 255, 255, .6); --g-fill-strong: rgba(255, 255, 255, .88);
+  --g-line: rgba(255, 255, 255, .85);
+  --g-shadow: 0 8px 30px rgba(60, 80, 130, .16);
+}
+html[data-mode="light"] body { background: var(--bg); color: var(--text); }
+html[data-mode="light"] input, html[data-mode="light"] select, html[data-mode="light"] textarea { color-scheme: light; background-color: rgba(255,255,255,.85); color: var(--text); }
+html[data-mode="light"] .glass, html[data-mode="light"] [class*="bg-[#131b27]"], html[data-mode="light"] [class*="bg-[#101824]"], html[data-mode="light"] [class*="bg-[#0f1722]"] { background-color: var(--g-fill) !important; }
+html[data-mode="light"][data-style="clay"] .glass, html[data-mode="light"][data-style="clay"] [class*="bg-[#131b27]"], html[data-mode="light"][data-style="clay"] [class*="bg-[#101824]"], html[data-mode="light"][data-style="clay"] [class*="bg-[#0f1722]"] { background-color: var(--g-fill-strong) !important; }
+html[data-mode="light"][data-style="solid"] .glass, html[data-mode="light"][data-style="solid"] [class*="bg-[#131b27]"], html[data-mode="light"][data-style="solid"] [class*="bg-[#101824]"], html[data-mode="light"][data-style="solid"] [class*="bg-[#0f1722]"] { background-color: #fff !important; border-color: var(--line) !important; }
+html[data-mode="light"][data-style="solid"] .vnav { background: #fff !important; }
+html[data-mode="light"][data-style="solid"] .vitem.on { background: var(--panel2); border-color: var(--line); }
+html[data-mode="light"] [class*="bg-[#192433]"], html[data-mode="light"] .tm-s2 { background-color: var(--panel2) !important; }
+html[data-mode="light"] [class*="text-[#e8edf5]"], html[data-mode="light"] .tm-t, html[data-mode="light"] b, html[data-mode="light"] h1, html[data-mode="light"] h2, html[data-mode="light"] h3 { color: var(--text) !important; }
+html[data-mode="light"] [class*="text-[#92a1b7]"], html[data-mode="light"] .tm-m { color: var(--muted) !important; }
+html[data-mode="light"] [class*="border-[#263449]"], html[data-mode="light"] .tm-b { border-color: var(--line) !important; }
+html[data-mode="light"] .tm-s { background-color: var(--panel) !important; }
+html[data-mode="light"] [class~="bg-[#50d6ad]"] { color: #fff !important; }
+html[data-mode="light"] [class*="text-[#50d6ad]"], html[data-mode="light"] [class*="border-[#50d6ad]"] { color: color-mix(in srgb, var(--accent) 62%, #000) !important; }
+html[data-mode="light"] [class*="border-[#50d6ad]"] { border-color: var(--accent) !important; }
+html[data-mode="light"] .vitem { color: var(--text); }
+html[data-mode="light"] .vitem.on { background: rgba(255,255,255,.9); }
+html[data-mode="light"] #report-sheet, html[data-mode="light"] #report-sheet * { color: #000 !important; }
+html[data-mode="light"] .tp-panel, html[data-mode="light"] .tp-fab { color: var(--text); }
+
+/* ===== ฟอนต์ และขนาดตัวอักษร ===== */
+html { font-size: calc(16px * var(--fs, 1)); }
+html[data-font="sarabun"] body { font-family: "Sarabun", "Noto Sans Thai", system-ui, sans-serif; }
+html[data-font="kanit"] body { font-family: "Kanit", "Noto Sans Thai", system-ui, sans-serif; }
+html[data-font="plex"] body { font-family: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif; }
+html[data-font="sarabun"] h1, html[data-font="sarabun"] h2, html[data-font="sarabun"] h3 { font-family: "Sarabun", system-ui, sans-serif; }
+html[data-font="kanit"] h1, html[data-font="kanit"] h2, html[data-font="kanit"] h3 { font-family: "Kanit", system-ui, sans-serif; }
+html[data-font="plex"] h1, html[data-font="plex"] h2, html[data-font="plex"] h3 { font-family: "IBM Plex Sans Thai", system-ui, sans-serif; }
+
+/* ===== รูปแบบเมนู (จอ ≥640px; มือถือเป็นเมนูล่างเสมอ) ===== */
+@media (min-width: 640px) {
+  html[data-layout="rail"] .vnav { left: 12px; top: 12px; bottom: 12px; width: 92px; padding: 8px; }
+  html[data-layout="rail"] .vbrand { display: none; }
+  html[data-layout="rail"] .vitem { flex-direction: column; justify-content: center; gap: 2px; padding: 8px 4px; font-size: 11px; text-align: center; }
+  html[data-layout="rail"] body { padding-left: 116px; }
+
+  html[data-layout="top"] .vnav { left: 16px; right: 16px; top: 12px; bottom: auto; width: auto; flex-direction: row; align-items: center; padding: 8px 12px; overflow-x: auto; overflow-y: hidden; }
+  html[data-layout="top"] .vbrand { display: flex; padding: 0 12px 0 4px; white-space: nowrap; }
+  html[data-layout="top"] .vitem { width: auto; white-space: nowrap; padding: 8px 12px; }
+  html[data-layout="top"] body { padding-left: 0; padding-top: 84px; }
+
+  html[data-layout="dock"] .vnav { left: 50%; right: auto; transform: translateX(-50%); top: auto; bottom: 14px; width: max-content; max-width: calc(100% - 24px); flex-direction: row; padding: 8px; overflow-x: auto; overflow-y: hidden; }
+  html[data-layout="dock"] .vbrand { display: none; }
+  html[data-layout="dock"] .vitem { flex-direction: column; width: auto; min-width: 64px; gap: 2px; padding: 8px 10px; font-size: 11px; text-align: center; white-space: nowrap; }
+  html[data-layout="dock"] body { padding-left: 0; padding-bottom: 104px; }
+}
+
+/* ===== ตัวเลือกหน้าตา (ThemePanel) ===== */
+.tp-root { position: fixed; right: 16px; bottom: 16px; z-index: 60; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+.tp-fab { width: 52px; height: 52px; border-radius: 999px !important; display: grid; place-items: center; cursor: pointer; color: var(--text); padding: 0; }
+.tp-fab:hover { transform: translateY(-1px); }
+.tp-panel { width: min(340px, calc(100vw - 32px)); max-height: min(78vh, 640px); overflow-y: auto; padding: 14px 16px 16px; font-size: 13px; color: var(--text);
+  background-color: var(--g-fill-strong) !important; }
+.tp-head { display: flex; justify-content: space-between; align-items: center; font-size: 15px; margin-bottom: 4px; }
+.tp-x { background: transparent; border: 0; color: inherit; cursor: pointer; font-size: 14px; padding: 4px 6px; }
+.tp-sec { margin: 14px 0 6px; font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+.tp-val { color: var(--text); font-variant-numeric: tabular-nums; }
+.tp-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.tp-row { display: flex; gap: 8px; }
+.tp-row > * { flex: 1; }
+.tp-style, .tp-chip { font: inherit; color: inherit; text-align: left; cursor: pointer; border: 1px solid var(--g-line); border-radius: calc(var(--g-radius) * .6); background: var(--g-fill); padding: 8px; }
+.tp-chip { text-align: center; padding: 8px 6px; font-size: 12px; }
+.tp-style { display: grid; gap: 2px; }
+.tp-style.on, .tp-chip.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.tp-sw { display: block; height: 34px; border-radius: 10px; margin-bottom: 4px; border: 1px solid var(--g-line); }
+.tp-n { font-weight: 600; font-size: 12.5px; }
+.tp-s { font-size: 11px; color: var(--muted); }
+.tp-colors { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tp-dot { width: 28px; height: 28px; border-radius: 999px; border: 2px solid transparent; cursor: pointer; }
+.tp-dot.on { border-color: var(--text); }
+.tp-pick { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+.tp-pick input { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+.tp-hint { margin-top: 4px; font-size: 11px; color: var(--muted); }
+.tp-range { width: 100%; accent-color: var(--accent); }
+.tp-check { display: flex; align-items: center; gap: 8px; margin-top: 12px; cursor: pointer; }
+.tp-check input { accent-color: var(--accent); }
+.tp-reset { margin-top: 14px; width: 100%; font: inherit; color: inherit; cursor: pointer; border: 1px solid var(--g-line); border-radius: calc(var(--g-radius) * .6); background: var(--g-fill); padding: 8px; }
+@media (max-width: 639px) { .tp-root { bottom: 104px; right: 12px; } }
+html[data-layout="dock"] .tp-root { bottom: 96px; }
+/* ===== ชุดสีสำเร็จรูป (โหมดมืด) ===== */
+html[data-mode="dark"]:not([data-palette="default"]) body { color: var(--text); background: var(--bg); }
+html[data-mode="dark"]:not([data-palette="default"]) [class*="text-[#e8edf5]"], html[data-mode="dark"]:not([data-palette="default"]) h1, html[data-mode="dark"]:not([data-palette="default"]) h2, html[data-mode="dark"]:not([data-palette="default"]) h3, html[data-mode="dark"]:not([data-palette="default"]) b { color: var(--text) !important; }
+html[data-mode="dark"]:not([data-palette="default"]) [class*="text-[#92a1b7]"] { color: var(--muted) !important; }
+html[data-mode="dark"]:not([data-palette="default"]) [class*="border-[#263449]"] { border-color: var(--line) !important; }
+html[data-mode="dark"]:not([data-palette="default"]) [class*="bg-[#192433]"] { background-color: color-mix(in srgb, var(--panel) 78%, #fff) !important; }
+
+/* ===== สไตล์: Brutalism (ขอบหนา เงาแข็ง) ===== */
+html[data-style="brutal"] body::before { display: none; }
+html[data-style="brutal"] .glass, html[data-style="brutal"] [class*="bg-[#131b27]"], html[data-style="brutal"] [class*="bg-[#101824]"], html[data-style="brutal"] [class*="bg-[#0f1722]"] {
+  background-color: var(--panel) !important; border: 3px solid var(--text) !important; box-shadow: 6px 6px 0 var(--text) !important; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html[data-style="brutal"] [class*="bg-[#192433]"] { background-color: var(--panel2) !important; border-color: var(--text) !important; }
+html[data-style="brutal"] [class~="bg-[#50d6ad]"], html[data-style="brutal"] [class~="border-[#50d6ad]"] { border: 3px solid var(--text) !important; box-shadow: 4px 4px 0 var(--text); }
+html[data-style="brutal"] [class~="bg-[#50d6ad]"] { color: #0b1220 !important; font-weight: 700; }
+html[data-style="brutal"] .vitem.on { background: var(--accent); color: #0b1220; border: 2px solid var(--text); }
+html[data-style="brutal"] .vnav { background: var(--panel) !important; }
+html[data-style="brutal"] h1, html[data-style="brutal"] h2, html[data-style="brutal"] h3 { text-transform: uppercase; letter-spacing: .02em; }
+html[data-style="brutal"] .vtile { border: 2px solid var(--text); }
+
+@media print { .tp-root { display: none !important; } body::before { display: none; } body { padding: 0 !important; } .glass { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: none !important; box-shadow: none !important; border: 0 !important; } }
+@media print { html[data-style][data-mode] .glass, html[data-style][data-mode] [class*="bg-[#131b27]"] { border: 0 !important; box-shadow: none !important; background: none !important; } }
+
+/* ===== ส่วนประกอบมาตรฐานของแอป (ใช้ตัวแปรสี จึงเปลี่ยนตามธีมได้ทั้งหมด) ===== */
+body { color: var(--text); }
+.muted { color: var(--muted); }
+.err { color: #ff7a7a; }
+.warn { color: #ffb454; }
+html[data-mode="light"] .err { color: #c62828; }
+html[data-mode="light"] .warn { color: #a65f00; }
+.shell { max-width: 1180px; margin: 0 auto; padding: 20px 16px 40px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.shell-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.glass { border: 1px solid var(--g-line); border-radius: var(--g-radius); }
+.card-pad { padding: 16px; }
+.fld { height: 40px; padding: 0 12px; border: 1px solid var(--g-line); border-radius: calc(var(--g-radius) * .6); background: var(--g-fill); color: var(--text); font: inherit; min-width: 0; }
+textarea.fld { height: auto; padding: 8px 12px; }
+.fld:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fld::placeholder { color: var(--muted); }
+select.fld option { background: var(--panel); color: var(--text); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; padding: 0 16px; border: 1px solid var(--g-line); border-radius: calc(var(--g-radius) * .6); background: var(--g-fill); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: transform .15s; }
+.btn:hover:not(:disabled) { transform: translateY(-1px); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn-pri { background: var(--accent); border-color: var(--accent); color: #0b1220; }
+.btn-danger { color: #ff7a7a; }
+html[data-mode="light"] .btn-danger { color: #c62828; }
+.btn-icon { width: 40px; padding: 0; }
+.btn-sm { height: 32px; padding: 0 10px; font-size: 13px; }
+.tabs { display: inline-flex; border: 1px solid var(--g-line); border-radius: calc(var(--g-radius) * .6); overflow: hidden; }
+.tabs button { height: 40px; padding: 0 16px; background: transparent; color: var(--text); border: 0; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.tabs button.on { background: var(--accent); color: #0b1220; }
+.tbl-wrap { overflow-x: auto; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { text-align: left; padding: 10px 12px; color: var(--muted); font-weight: 600; font-size: 12px; border-bottom: 1px solid var(--g-line); white-space: nowrap; }
+.tbl td { padding: 9px 12px; border-bottom: 1px solid var(--g-line); vertical-align: middle; }
+.tbl tfoot td { font-weight: 700; border-top: 2px solid var(--g-line); }
+.tbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbl tr:hover td { background: var(--g-fill); }
+.badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--g-fill); border: 1px solid var(--g-line); }
+.badge-ok { color: var(--accent); }
+.badge-bad { color: #ff7a7a; }
+.grid-form { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); align-items: end; }
+.lbl { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); min-width: 0; }
+.lbl > .fld { color: var(--text); }
+.stat { display: flex; flex-direction: column; gap: 4px; }
+.stat small { color: var(--muted); font-size: 13px; }
+.stat b { font-family: "Prompt", system-ui, sans-serif; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.tile-ico { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; background: var(--g-fill-strong); border: 1px solid var(--g-line); }
+.modal-bg { position: fixed; inset: 0; z-index: 70; background: rgba(0, 0, 0, .5); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.modal { width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto; padding: 20px; background-color: var(--g-fill-strong) !important; }
+
+/* ปุ่มหลักในสไตล์พิเศษ */
+html[data-style="brutal"] .btn, html[data-style="brutal"] .fld, html[data-style="brutal"] .tabs { border: 3px solid var(--text); box-shadow: 3px 3px 0 var(--text); }
+html[data-style="brutal"] .btn-pri, html[data-style="brutal"] .tabs button.on { color: #0b1220; font-weight: 700; }
+html[data-style="clay"] .btn-pri { box-shadow: 4px 4px 10px rgba(0,0,0,.3), -3px -3px 8px rgba(255,255,255,.12); }
+html[data-style="clay"][data-mode="light"] .btn-pri { box-shadow: 4px 4px 10px rgba(120,110,170,.3), -3px -3px 8px rgba(255,255,255,.8); }
+html[data-style="clay"] .fld { box-shadow: inset 2px 2px 5px rgba(0,0,0,.25); }
+html[data-style="brutal"] .glass { background-color: var(--panel) !important; }
+html[data-radius="sharp"] .badge { border-radius: 4px; }
+@media (max-width: 639px) { .shell { padding: 14px 12px 32px; } }
+@media print { .shell { padding: 0; max-width: none; } }
+.scanbox { border: 2px dashed var(--g-line); border-radius: calc(var(--g-radius) * .6); padding: 12px; font-size: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.scanbox[data-over="1"] { border-color: var(--accent); background: var(--g-fill); }
