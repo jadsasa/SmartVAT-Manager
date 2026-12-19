@@ -42,11 +42,36 @@ function Chart({ data, h = 220 }: { data: Mon[]; h?: number }) {
   );
 }
 
+const PAL = ['var(--accent)', '#5b8def', '#f4a259', '#e56b6f', '#9b7ede', '#8a99ad'];
+function Donut({ data, total, size = 190 }: { data: { n: string; v: number }[]; total: number; size?: number }) {
+  const R = 70, C = 2 * Math.PI * R; let acc = 0;
+  return (
+    <div className="flex flex-wrap items-center gap-5">
+      <svg viewBox="0 0 200 200" width={size} height={size} role="img" aria-label="สัดส่วนยอดขายตามลูกค้า" style={{ flex: '0 0 auto' }}>
+        <circle cx="100" cy="100" r={R} fill="none" stroke="var(--g-line)" strokeWidth="26" />
+        {total > 0 && data.map((d, i) => { const len = (d.v / total) * C; const el = <circle key={d.n} cx="100" cy="100" r={R} fill="none" stroke={PAL[i % PAL.length]} strokeWidth="26" strokeDasharray={`${Math.max(0, len - 1.5)} ${C - Math.max(0, len - 1.5)}`} strokeDashoffset={-acc} transform="rotate(-90 100 100)"><title>{d.n} {baht(d.v)} ({r2((d.v / total) * 100)}%)</title></circle>; acc += len; return el; })}
+        <text x="100" y="93" textAnchor="middle" fontSize="11" fill="var(--muted)">ยอดขายก่อน VAT</text>
+        <text x="100" y="114" textAnchor="middle" fontSize="16" fontWeight="700" fill="currentColor">{baht(total)}</text>
+      </svg>
+      <div className="text-sm space-y-1.5" style={{ flex: '1 1 180px', minWidth: 0 }}>
+        {data.map((d, i) => (
+          <div key={d.n} className="flex items-center gap-2" style={{ minWidth: 0 }}>
+            <i className="inline-block rounded" style={{ width: 11, height: 11, background: PAL[i % PAL.length], flex: '0 0 auto' }} />
+            <span className="truncate" style={{ flex: 1, minWidth: 0 }} title={d.n}>{d.n}</span>
+            <span className="muted" style={{ flex: '0 0 auto' }}>{total ? r2((d.v / total) * 100) : 0}%</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { m, by, tm, setM, setBy } = useTaxMonth();
   const { locked } = useLock(tm);
   const [mons, setMons] = useState<Mon[]>([]);
   const [top, setTop] = useState<{ n: string; v: number }[]>([]);
+  const [share, setShare] = useState<{ n: string; v: number }[]>([]);
   const [recent, setRecent] = useState<any[]>([]);
   const [v, setV] = useState<Variant>('cards');
   const [err, setErr] = useState('');
@@ -73,7 +98,10 @@ export default function Dashboard() {
       const cur = (s.data || []).filter((x: any) => x.tax_month === tm);
       const by: Record<string, number> = {};
       cur.forEach((x: any) => { by[x.partner_name] = (by[x.partner_name] || 0) + +x.base_amount; });
-      setTop(Object.entries(by).map(([n, v]) => ({ n, v })).sort((a, b) => b.v - a.v).slice(0, 5));
+      const all = Object.entries(by).map(([n, v]) => ({ n, v })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
+      setTop(all.slice(0, 5));
+      const rest = r2(all.slice(5).reduce((a, x) => a + x.v, 0));
+      setShare([...all.slice(0, 5), ...(rest > 0 ? [{ n: 'อื่น ๆ', v: rest }] : [])]);
       setRecent([...cur].sort((a: any, b: any) => (a.doc_date < b.doc_date ? 1 : -1)).slice(0, 6));
     })();
   }, [tm]);
@@ -105,6 +133,11 @@ export default function Dashboard() {
           <div className="flex items-center justify-between mb-2"><b>ภาษีขาย vs ภาษีซื้อ 6 เดือนล่าสุด</b>
             <span className="text-xs muted"><i style={{ background: 'var(--accent)' }} className="inline-block w-3 h-3 rounded mr-1" />ขาย <i style={{ background: 'var(--muted)' }} className="inline-block w-3 h-3 rounded ml-3 mr-1" />ซื้อ</span></div>
           <Chart data={mons} h={v === 'chart' ? 340 : 220} />
+        </section>
+      )}
+      {v !== 'table' && (
+        <section className="glass card-pad space-y-3"><b>สัดส่วนยอดขายตามลูกค้า เดือนนี้</b>
+          {share.length ? <Donut data={share} total={r2(share.reduce((a, x) => a + x.v, 0))} /> : <p className="text-sm muted">ยังไม่มีรายการขาย</p>}
         </section>
       )}
       {v === 'table' && (
