@@ -1,9 +1,9 @@
+import { r2 } from './format';
 export const COMPANY = {
   name: 'บริษัท เจเจ แอนด์ เอ็ม อินเตอร์เนชั่นแนล จำกัด',
   taxId: '0105554007863',
   address: '82/33 หมู่บ้านมาริสา ซอยสุเหร่าคลองหนึ่ง 5  แขวงบางชัน  เขตคลองสามวา กรุงเทพฯ  10510',
 };
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 /** ยอดก่อน VAT -> VAT 7% */
 export const fromBase = (base: number) => ({ base: r2(base), vat: r2(base * 0.07) });
 /** ยอดรวม VAT -> ถอด VAT กลับ (VAT = รวม*7/107, ปัด 2 ตำแหน่ง, base = รวม - VAT) */

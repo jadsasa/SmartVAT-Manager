@@ -1,5 +1,6 @@
 import { bahtText } from './bahtText';
 import { COMPANY } from './vat';
+import { money } from './format';
 
 export type SheetData = {
   no: string; date: [number, number, number]; cust: string; addr: string[]; tax: string; po: string; contact: string;
@@ -25,7 +26,6 @@ export function splitAddr(a: string): string[] {
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const money = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const bd = (d: [number, number, number]) => `${d[2]}/${String(d[1]).padStart(2, '0')}/${d[0] + 543}`;
 const W = [6.7, .4, 25.1, 4.4, 14.1, .7, 10, 5.1, 6, 5.4, 7.1, 13.1];
 const S = 190 / W.reduce((a, b) => a + b, 0);

@@ -7,7 +7,7 @@ import { fromBase, nextSales, baht } from '@/lib/vat';
 import { r2 } from '@/lib/format';
 import { normName } from '@/lib/ocrUtil';
 
-type P = { id: string; name: string; tax_id: string | null; address: string | null };
+import type { Partner as P } from '@/components/PartnerModal';
 type Draft = Quotation & { partnerId: string; po: string; dup: boolean; skip: boolean };
 
 function guess(partners: P[], company: string) {
@@ -22,7 +22,7 @@ export default function QuotationImport({ tm, onClose, onDone }: { tm: string; o
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { supabase.from('partners').select('id,name,tax_id,address').eq('type', 'customer').order('name').then((r) => setPartners((r.data || []) as P[])); }, []);
+  useEffect(() => { supabase.from('partners').select('id,name,tax_id,address').eq('type', 'customer').order('name').then((r) => setPartners((r.data || []) as unknown as P[])); }, []);
 
   async function pick(files: FileList | null) {
     if (!files) return;
@@ -97,7 +97,7 @@ export default function QuotationImport({ tm, onClose, onDone }: { tm: string; o
               {d.dup && <p className="text-xs warn">ไฟล์นี้เคยนำเข้าแล้ว (ข้ามอัตโนมัติ ติ๊ก “นำเข้า” ถ้าต้องการออกซ้ำ)</p>}
               {d.warnings.map((w) => <p key={w} className="text-xs warn">{w}</p>)}
               <div className="grid-form">
-                <label className="lbl" style={{ gridColumn: 'span 2' }}>ลูกค้า{!d.partnerId && <span className="warn"> (ไม่พบในระบบ เลือกเอง หรือเพิ่มที่หน้าลูกค้าก่อน)</span>}
+                <label className="lbl" style={{ gridColumn: 'span 2' }}>ลูกค้า{!d.partnerId && <span className="warn"> (ไม่พบในระบบ เลือกเอง หรือเพิ่มที่หน้าคู่ค้าก่อน)</span>}
                   <select className="fld" value={d.partnerId} onChange={(e) => upd(i, { partnerId: e.target.value })}><option value="">-- เลือก --</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
                 <label className="lbl">เลขที่ PO<input className="fld" value={d.po} onChange={(e) => upd(i, { po: e.target.value })} /></label>
                 <label className="lbl">เครดิต (วัน หรือ “สด”)<input className="fld" value={d.credit} onChange={(e) => upd(i, { credit: e.target.value })} /></label>

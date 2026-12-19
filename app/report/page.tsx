@@ -1,13 +1,12 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Printer, FileDown } from 'lucide-react';
+import { Printer } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import MonthPicker from '@/components/MonthPicker';
 import { supabase } from '@/lib/supabase';
 import { useTaxMonth } from '@/lib/useTaxMonth';
 import { COMPANY } from '@/lib/vat';
-import { r2, money, TH_MONTH } from '@/lib/format';
-import { exportReportXlsx } from '@/lib/reportXlsx';
+import { r2, money, TH_MONTH, thDateShort as thDate } from '@/lib/format';
 
 type Kind = 'purchase' | 'sales';
 type Row = { id: string; ref_no: string; doc_date: string; inv_no: string; partner_name: string; branch: string; base: number; vat: number };
@@ -15,12 +14,6 @@ type Row = { id: string; ref_no: string; doc_date: string; inv_no: string; partn
 const MIN_ROWS: Record<Kind, number> = { purchase: 46, sales: 48 };
 const ROW_MM: Record<Kind, number> = { purchase: 4.8, sales: 4.7 };
 const FONT = '"Angsana New","AngsanaUPC","TH Sarabun New",Sarabun,"Noto Serif Thai",serif';
-const thDate = (s: string) => {
-  const [y, mo, d] = String(s).slice(0, 10).split('-').map(Number);
-  if (!y || !mo || !d) return '';
-  const by = y < 2400 ? y + 543 : y;
-  return `${d}/${String(mo).padStart(2, '0')}/${by}`;
-};
 const cell = 'border border-black px-1 py-0 align-middle leading-none overflow-hidden';
 
 export default function ReportPage() {
@@ -28,7 +21,6 @@ export default function ReportPage() {
   const [kind, setKind] = useState<Kind>('purchase');
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
-  const [xbusy, setXbusy] = useState(false);
   const [err, setErr] = useState('');
 
   useEffect(() => { if (new URLSearchParams(window.location.search).get('kind') === 'sales') setKind('sales'); }, []);
@@ -53,7 +45,7 @@ export default function ReportPage() {
   const h = `${ROW_MM[kind]}mm`;
 
   return (
-    <AppShell title="รายงานภาษี" sub={`พิมพ์รายงานภาษีซื้อ/ขาย เดือนภาษี ${tm}`} actions={<MonthPicker m={m} by={by} setM={setM} setBy={setBy} />}>
+    <AppShell title="รายงานภาษี" sub={`พิมพ์รายงานภาษีซื้อ/ขาย เดือนภาษี ${tm} · Excel อยู่ที่เมนูส่งออก/สำรอง`} actions={<MonthPicker m={m} by={by} setM={setM} setBy={setBy} />}>
       <style>{`
         @page { size: A4 portrait; margin: 8mm; }
         @media print {
@@ -73,9 +65,6 @@ export default function ReportPage() {
             ))}
           </div>
           <button onClick={() => window.print()} className="btn btn-pri"><Printer size={16} /> พิมพ์ / บันทึกเป็น PDF</button>
-          <button disabled={xbusy} className="btn" onClick={async () => { setXbusy(true); setErr(''); try { await exportReportXlsx(tm, m, by); } catch (e: any) { setErr(e?.message || 'export ไม่สำเร็จ'); } setXbusy(false); }}>
-            <FileDown size={16} /> {xbusy ? 'กำลังสร้างไฟล์…' : 'Export Excel'}
-          </button>
           <span className="hidden xl:block ml-auto text-xs muted">ตอนพิมพ์: A4 แนวตั้ง, ปิด “ส่วนหัวและส่วนท้าย”, สเกล 100%</span>
         </div>
         {err && <div className="text-sm err">โหลดข้อมูลไม่สำเร็จ: {err}</div>}

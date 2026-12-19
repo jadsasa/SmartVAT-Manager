@@ -6,7 +6,9 @@ import PartnerModal, { Partner } from '@/components/PartnerModal';
 import { supabase } from '@/lib/supabase';
 import { tinProblem } from '@/lib/taxid';
 
-export default function PartnersPage({ type }: { type: 'customer' | 'supplier' }) {
+export default function PartnersPage() {
+  const [type, setType] = useState<'customer' | 'supplier'>('customer');
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('type') === 'supplier') setType('supplier'); }, []);
   const [rows, setRows] = useState<Partner[]>([]);
   const [q, setQ] = useState('');
   const [modal, setModal] = useState<Partial<Partner> | null>(null);
@@ -32,7 +34,7 @@ export default function PartnersPage({ type }: { type: 'customer' | 'supplier' }
   }
 
   return (
-    <AppShell title={`ข้อมูล${label}`} sub={`${rows.length} ราย`} actions={<button className="btn btn-pri" onClick={() => setModal({})}><Plus size={16} />เพิ่ม{label}</button>}>
+    <AppShell title="คู่ค้า" sub={`${label} ${rows.length} ราย`} actions={<><div className="tabs">{(['customer', 'supplier'] as const).map((k) => <button key={k} className={type === k ? 'on' : ''} onClick={() => { setType(k); setQ(''); }}>{k === 'customer' ? 'ลูกค้า' : 'Supplier'}</button>)}</div><button className="btn btn-pri" onClick={() => setModal({})}><Plus size={16} />เพิ่ม{label}</button></>}>
       <input className="fld" placeholder="ค้นหาชื่อ / เลขผู้เสียภาษี / ที่อยู่" value={q} onChange={(e) => setQ(e.target.value)} />
       {err && <p className="text-sm err">{err}</p>}
       <section className="glass tbl-wrap">

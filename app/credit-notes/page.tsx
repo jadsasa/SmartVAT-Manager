@@ -4,12 +4,12 @@ import { Plus, Trash2 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import MonthPicker from '@/components/MonthPicker';
 import LockBanner from '@/components/LockBanner';
+import type { Partner } from '@/components/PartnerModal';
 import { supabase } from '@/lib/supabase';
 import { useTaxMonth } from '@/lib/useTaxMonth';
 import { useLock } from '@/lib/useLock';
 import { fromBase, fromTotal, nextSales, thDate, baht, thToIso } from '@/lib/vat';
 
-type Partner = { id: string; name: string };
 const today = () => new Date().toISOString().slice(0, 10);
 
 export default function CreditNotesPage() {
@@ -31,7 +31,7 @@ export default function CreditNotesPage() {
       supabase.from('invoices').select('id,inv_no,partner_id,customer_name').eq('status', 'issued').order('inv_no', { ascending: false }).limit(300),
       supabase.from('sales_vat').select('ref_no').eq('tax_month', tm),
     ]);
-    setList(c.data || []); setPartners((p.data || []) as Partner[]); setInvoices(i.data || []); setSalesRefs((s.data || []).map((x: any) => x.ref_no));
+    setList(c.data || []); setPartners((p.data || []) as unknown as Partner[]); setInvoices(i.data || []); setSalesRefs((s.data || []).map((x: any) => x.ref_no));
   }, [tm]);
   useEffect(() => { load(); }, [load]);
 

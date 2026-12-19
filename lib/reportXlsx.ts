@@ -1,5 +1,6 @@
 import { supabase } from '@/lib/supabase';
 import { COMPANY } from '@/lib/vat';
+import { r2 } from '@/lib/format';
 
 type Kind = 'purchase' | 'sales';
 type R = { ref_no: string; doc_date: string; inv_no: string; name: string; branch: string; base: number; vat: number };
@@ -10,7 +11,6 @@ const DATE_TH = '[$-1870000]d/mm/yyyy;@';
 const thin = { style: 'thin' as const };
 const BOX = { top: thin, left: thin, bottom: thin, right: thin };
 const MIN_ROWS: Record<Kind, number> = { purchase: 46, sales: 48 };
-const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 const parse = (s: string) => {
   const [y, mo, d] = String(s).slice(0, 10).split('-').map(Number);

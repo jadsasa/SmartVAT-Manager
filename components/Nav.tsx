@@ -10,8 +10,7 @@ export const NAV_ITEMS: { key: string; label: string; href: string }[] = [
   { key: 'credit', label: 'ใบลด/เพิ่มหนี้', href: '/credit-notes' },
   { key: 'report', label: 'รายงานภาษี', href: '/report' },
   { key: 'vat30', label: 'สรุป ภ.พ.30', href: '/vat30' },
-  { key: 'customers', label: 'ลูกค้า', href: '/customers' },
-  { key: 'suppliers', label: 'Supplier', href: '/suppliers' },
+  { key: 'customers', label: 'คู่ค้า', href: '/partners' },
   { key: 'export', label: 'ส่งออก/สำรอง', href: '/export' },
   { key: 'audit', label: 'ประวัติแก้ไข', href: '/audit' },
 ];
