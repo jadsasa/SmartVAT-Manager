@@ -43,6 +43,7 @@ function Sheet({ kind, rows, m, by, tin }: { kind: Kind; rows: Row[]; m: number;
       <div className="flex justify-between" style={{ fontSize: '13pt' }}><span>ชื่อผู้ประกอบการ : {COMPANY.name}</span><span>เลขประจำตัวผู้เสียภาษี : {COMPANY.taxId}</span></div>
       <div style={{ fontSize: '13pt' }}>ที่อยู่สถานประกอบการ : {COMPANY.address}</div>
       <div style={{ fontSize: '11pt', color: '#6b7787', marginBottom: '2mm' }}>ใบกำกับภาษี{P ? 'ซื้อ' : 'ขาย'}ทั้งหมด {rows.length} รายการ{P ? '' : ' (ใบลดหนี้แสดงเป็นยอดติดลบ)'}</div>
+      {tin && rows.some(r => !r.tin) && <div className="no-print" style={{ fontSize: '11pt', color: '#b45309', marginBottom: '2mm' }}>⚠ ไม่มีเลขประจำตัวผู้เสียภาษีในข้อมูลลูกค้า: {Array.from(new Set(rows.filter(r => !r.tin).map(r => r.partner_name))).join(', ')} (เพิ่มได้ที่เมนูลูกค้า/ผู้ขาย)</div>}
       <table className="w-full" style={{ tableLayout: 'fixed', borderCollapse: 'collapse', fontSize: '12.5pt' }}>
         <colgroup>{cols.map((c, i) => <col key={i} style={{ width: `${c[1]}%` }} />)}</colgroup>
         <thead><tr style={{ height: '11mm' }}>{cols.map((c, i) => <th key={i} className="font-normal text-center" style={{ background: NAVY, color: '#fff', border: line, lineHeight: 1.1, padding: '0 1mm' }}>{c[0]}</th>)}</tr></thead>
@@ -50,7 +51,7 @@ function Sheet({ kind, rows, m, by, tin }: { kind: Kind; rows: Row[]; m: number;
           {rows.map((r, i) => (
             <tr key={r.id} style={{ height: '7mm', background: i % 2 ? '#f1f5fa' : '#fff' }}>
               {cols.map((c, j) => (
-                <td key={j} className={`whitespace-nowrap overflow-hidden ${c[2] === 'base' || c[2] === 'vat' || c[2] === 'total' ? 'text-right' : c[2] === 'name' ? 'text-left' : 'text-center'}`} style={{ border: line, padding: '0 1.5mm', fontSize: ['inv', 'name', 'tin'].includes(c[2]) ? '11.5pt' : undefined, color: (c[2] === 'base' && r.base < 0) || (c[2] === 'vat' && r.vat < 0) ? '#c00000' : undefined }}>{val(r, i, c[2])}</td>
+                <td key={j} className={`${c[2] === 'name' ? 'break-words' : 'whitespace-nowrap'} overflow-hidden ${c[2] === 'base' || c[2] === 'vat' || c[2] === 'total' ? 'text-right' : c[2] === 'name' ? 'text-left' : 'text-center'}`} style={{ border: line, fontSize: ['inv', 'name', 'tin'].includes(c[2]) ? '11.5pt' : undefined, lineHeight: c[2] === 'name' ? 1.15 : undefined, padding: c[2] === 'name' ? '0.6mm 1.5mm' : '0 1.5mm', color: (c[2] === 'base' && r.base < 0) || (c[2] === 'vat' && r.vat < 0) ? '#c00000' : undefined }}>{val(r, i, c[2])}</td>
               ))}
             </tr>
           ))}
@@ -147,6 +148,7 @@ export default function ReportPage() {
       <style>{`
         @page { size: A4 landscape; margin: 8mm; }
         @media print {
+          .no-print { display: none !important; }
           body * { visibility: hidden !important; }
           #report-print, #report-print * { visibility: visible !important; }
           #report-print { position: absolute; left: 0; top: 0; width: 100% !important; }
