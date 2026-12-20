@@ -208,8 +208,14 @@ html[data-font="plex"] h1, html[data-font="plex"] h2, html[data-font="plex"] h3 
 .tp-fab { background-color: var(--g-fill-strong) !important; width: 52px; height: 52px; border-radius: 999px !important; display: grid; place-items: center; cursor: pointer; color: var(--text); padding: 0; }
 .tp-fab:hover { transform: translateY(-1px); }
 .tp-overlay { position: fixed; inset: 0; z-index: 65; background: rgba(8, 12, 20, .35); }
-.tp-drawer { position: fixed; top: 0; right: 0; bottom: 0; z-index: 70; width: min(380px, 100vw); overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px)); font-size: 13px; color: var(--text);
-  background: var(--panel); border-left: 1px solid var(--line); box-shadow: -16px 0 40px rgba(0, 0, 0, .35); outline: none; animation: tp-in .22s ease-out; }
+.tp-drawer { position: fixed; top: 12px; right: 12px; bottom: 12px; z-index: 70; width: min(380px, calc(100vw - 24px)); overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px calc(20px + env(safe-area-inset-bottom, 0px)); font-size: 13px; color: var(--text);
+  background-color: var(--g-fill-strong); border: 1px solid var(--g-line); border-radius: var(--g-radius); box-shadow: var(--g-shadow); -webkit-backdrop-filter: blur(var(--blur)) saturate(140%); backdrop-filter: blur(var(--blur)) saturate(140%); outline: none; animation: tp-in .22s ease-out; }
+.tp-drawer .tp-chip { border-radius: 999px; border: 1px solid var(--g-line); background: var(--g-fill); }
+.tp-drawer .tp-chip.on { border: 2px solid var(--accent); box-shadow: none; padding: 7px 5px; }
+.tp-drawer .tp-style { border-radius: 18px; background: var(--g-fill); border-color: var(--g-line); padding: 10px; }
+.tp-drawer .tp-style.on { border: 2px solid var(--accent); box-shadow: none; padding: 9px; }
+.tp-drawer .tp-preset { border-radius: 999px; background: var(--g-fill); border-color: var(--g-line); }
+.tp-drawer .tp-sw { height: 38px; }
 @keyframes tp-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .tp-drawer { animation: none; } }
 .tp-preset { display: flex; align-items: center; gap: 8px; min-width: 0; font: inherit; font-size: 12.5px; color: inherit; cursor: pointer; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: var(--panel2); padding: 8px 10px; }

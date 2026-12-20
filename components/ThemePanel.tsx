@@ -2,13 +2,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { PRESETS, SIZE_NAMES, applyTheme, contrast, DEFAULT_THEME, derive, loadTheme, normHex, resolveMode, saveTheme, Theme, ThemeFont, ThemeLayout, ThemeMode, ThemeRadius, ThemeStyle } from '@/lib/theme';
 
-const STYLES: { id: ThemeStyle; name: string }[] = [
-  { id: 'glass', name: 'Glass' },
-  { id: 'aurora', name: 'Aurora' },
-  { id: 'clay', name: 'Clay' },
-  { id: 'solid', name: 'Classic' },
-  { id: 'brutal', name: 'Brutal' },
+const STYLES: { id: ThemeStyle; name: string; note: string; swatch: string }[] = [
+  { id: 'glass', name: 'Glassmorphism', note: 'กระจกเบลอ', swatch: 'linear-gradient(135deg,#1f6f63,#2a4a8c 60%,#7a4a2a)' },
+  { id: 'aurora', name: 'Aurora', note: 'แสงสีเคลื่อนไหว', swatch: 'linear-gradient(135deg,#17c9a0,#8a5cff 55%,#ff5caa)' },
+  { id: 'clay', name: 'Claymorphism', note: 'นูนนุ่ม', swatch: 'linear-gradient(135deg,#f6f3ff,#e7e3f4 60%,#ffd6e6)' },
+  { id: 'solid', name: 'Classic', note: 'พื้นทึบ เรียบ', swatch: 'linear-gradient(135deg,#131b27,#0b1018)' },
+  { id: 'brutal', name: 'Brutalism', note: 'ขอบหนา เงาแข็ง', swatch: 'linear-gradient(135deg,#fff 60%,#111 60%)' },
 ];
+const ACCENTS = ['#50d6ad', '#6aa7ff', '#a78bfa', '#ff7ab6', '#ffb454', '#ff6b6b', '#4dd0e1', '#9be15d'];
 const LAYOUTS: { id: ThemeLayout; name: string }[] = [
   { id: 'side', name: 'ซ้าย' },
   { id: 'rail', name: 'ซ้ายไอคอน' },
@@ -103,6 +104,32 @@ export default function ThemePanel() {
             </button>
           </div>
 
+          <div className="tp-sec">โหมดสี</div>
+          <Seg items={MODES} value={t.mode} onPick={(m) => (t.preset === 'system' ? set({ mode: m }) : custom({ mode: m }))} />
+          <div className="tp-hint">{t.preset === 'system' ? 'ใช้สีมาตรฐานของระบบ' : `ชุดสีสร้างจากสีหลักอัตโนมัติ ความต่างตัวอักษร ${ratio.toFixed(1)}:1 (อ่านง่าย)`}</div>
+
+          <div className="tp-sec">สไตล์</div>
+          <div className="tp-grid2">
+            {STYLES.map((x) => (
+              <button key={x.id} type="button" className={`tp-style${t.style === x.id ? ' on' : ''}`} onClick={() => set(x.id === 'clay' && t.style !== 'clay' ? { style: x.id, mode: 'light', preset: t.preset === 'system' ? 'custom' : t.preset } : { style: x.id })} aria-pressed={t.style === x.id}>
+                <span className="tp-sw" style={{ background: x.swatch }} />
+                <span className="tp-n">{x.name}</span>
+                <span className="tp-s">{x.note}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="tp-sec">โทนสีหลัก</div>
+          <div className="tp-colors">
+            {ACCENTS.map((c) => (
+              <button key={c} type="button" className={`tp-dot${t.accent.toLowerCase() === c ? ' on' : ''}`} style={{ background: c }} onClick={() => custom({ accent: c })} aria-label={c} />
+            ))}
+            <label className="tp-pick" title="เลือกสีเอง">
+              <input type="color" value={normHex(t.accent, '#50d6ad')} onChange={(e) => custom({ accent: e.target.value })} aria-label="สีหลัก" />
+              <span>เลือกเอง</span>
+            </label>
+          </div>
+
           <div className="tp-sec">ธีมสำเร็จรูป</div>
           <div className="tp-grid2">
             <button type="button" className={`tp-preset tp-sys${t.preset === 'system' ? ' on' : ''}`} onClick={() => set({ preset: 'system', mode: 'auto', accent: DEFAULT_THEME.accent, secondary: DEFAULT_THEME.secondary })}>
@@ -122,20 +149,13 @@ export default function ThemePanel() {
             ))}
           </div>
 
-          <div className="tp-sec">กำหนดสีเอง</div>
+          <div className="tp-sec">สีรอง</div>
           <div className="tp-colorrow">
-            <label title="สีหลัก">
-              <input type="color" value={normHex(t.accent, '#50d6ad')} onChange={(e) => custom({ accent: e.target.value })} aria-label="สีหลัก" />
-              <span>สีหลัก {t.accent}</span>
-            </label>
             <label title="สีรอง">
               <input type="color" value={normHex(t.secondary, '#6aa7ff')} onChange={(e) => custom({ secondary: e.target.value })} aria-label="สีรอง" />
               <span>สีรอง {t.secondary}</span>
             </label>
           </div>
-          <div className="tp-sec">โหมดสี</div>
-          <Seg items={MODES} value={t.mode} onPick={(m) => (t.preset === 'system' ? set({ mode: m }) : custom({ mode: m }))} />
-          <div className="tp-hint">{t.preset === 'system' ? 'ใช้สีมาตรฐานของระบบ' : `ชุดสีสร้างจากสีหลักอัตโนมัติ ความต่างตัวอักษร ${ratio.toFixed(1)}:1 (อ่านง่าย)`}</div>
 
           <div className="tp-sec">ขนาดตัวอักษร</div>
           <Seg items={SIZE_NAMES.map((n, i) => ({ id: i, name: n }))} value={t.fontSize} onPick={(i) => set({ fontSize: i })} />
@@ -146,8 +166,6 @@ export default function ThemePanel() {
 
           <details className="tp-adv">
             <summary>ตั้งค่าขั้นสูง</summary>
-            <div className="tp-sec">สไตล์การ์ด</div>
-            <Seg items={STYLES} value={t.style} onPick={(s) => set(s === 'clay' && t.style !== 'clay' ? { style: s, mode: 'light' } : { style: s })} />
             <div className="tp-sec">รูปแบบเมนู</div>
             <Seg items={LAYOUTS} value={t.layout} onPick={(l) => set({ layout: l })} />
             <div className="tp-hint">บนมือถือเมนูจะอยู่ด้านล่างเสมอ</div>
