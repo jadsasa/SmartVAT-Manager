@@ -2,7 +2,7 @@ export type ThemeStyle = 'glass' | 'aurora' | 'clay' | 'solid' | 'brutal';
 export type ThemeLayout = 'side' | 'rail' | 'top' | 'dock';
 export type ThemeRadius = 'sharp' | 'medium' | 'round';
 export type ThemeMode = 'dark' | 'light' | 'auto';
-export type ThemeFont = 'prompt' | 'noto' | 'sarabun' | 'kanit' | 'plex';
+export type ThemeFont = 'prompt' | 'noto' | 'sarabun' | 'kanit' | 'plex' | 'mitr' | 'pridi' | 'niramit' | 'k2d' | 'krub' | 'athiti' | 'bai' | 'chakra' | 'mali' | 'maitree' | 'itim' | 'sriracha';
 export type Theme = {
   v: number;
   preset: string; // 'system' | 'custom' | preset id
@@ -19,6 +19,25 @@ export type Theme = {
   iconSize: number; // 0..3
 };
 
+export const FONT_STACKS: Record<ThemeFont, string> = {
+  prompt: '"Prompt", "Noto Sans Thai", system-ui, sans-serif',
+  noto: '"Noto Sans Thai", "Noto Sans Thai", system-ui, sans-serif',
+  sarabun: '"Sarabun", "Noto Sans Thai", system-ui, sans-serif',
+  kanit: '"Kanit", "Noto Sans Thai", system-ui, sans-serif',
+  plex: '"IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif',
+  mitr: '"Mitr", "Noto Sans Thai", system-ui, sans-serif',
+  pridi: '"Pridi", "Noto Sans Thai", system-ui, sans-serif',
+  niramit: '"Niramit", "Noto Sans Thai", system-ui, sans-serif',
+  k2d: '"K2D", "Noto Sans Thai", system-ui, sans-serif',
+  krub: '"Krub", "Noto Sans Thai", system-ui, sans-serif',
+  athiti: '"Athiti", "Noto Sans Thai", system-ui, sans-serif',
+  bai: '"Bai Jamjuree", "Noto Sans Thai", system-ui, sans-serif',
+  chakra: '"Chakra Petch", "Noto Sans Thai", system-ui, sans-serif',
+  mali: '"Mali", "Noto Sans Thai", system-ui, sans-serif',
+  maitree: '"Maitree", "Noto Sans Thai", system-ui, sans-serif',
+  itim: '"Itim", "Noto Sans Thai", system-ui, sans-serif',
+  sriracha: '"Sriracha", "Noto Sans Thai", system-ui, sans-serif',
+};
 export const THEME_KEY = 'jjm-theme';
 export const THEME_CSS_KEY = 'jjm-theme-css';
 export const FONT_SCALE = [0.9, 1, 1.1, 1.2];
@@ -155,6 +174,7 @@ export function applyTheme(t: Theme) {
   d.dataset.motion = t.motion ? 'on' : 'off';
   d.dataset.mode = mode;
   d.dataset.font = t.font;
+  d.style.setProperty('--ff', FONT_STACKS[t.font] || FONT_STACKS.prompt);
   d.dataset.palette = t.preset === 'system' ? 'default' : 'custom';
   d.classList.toggle('dark', mode === 'dark');
   MANAGED.forEach((k) => d.style.removeProperty(k));
@@ -177,4 +197,4 @@ export function saveTheme(t: Theme) {
 }
 
 /** สคริปต์สั้น ๆ ใส่ใน <head> เพื่อให้ธีมขึ้นทันทีก่อน render ไม่กะพริบ */
-export const THEME_BOOT = `try{var s=JSON.parse(localStorage.getItem('${THEME_KEY}')||'{}'),d=document.documentElement;if(s.v===2){if(s.style)d.dataset.style=s.style;if(s.layout)d.dataset.layout=s.layout;if(s.radius)d.dataset.radius=s.radius;if(s.motion===false)d.dataset.motion='off';if(typeof s.blur==='number')d.style.setProperty('--blur',s.blur+'px');if(s.font)d.dataset.font=s.font;d.dataset.palette=s.preset==='system'?'default':'custom';var F=${JSON.stringify(FONT_SCALE)},I=${JSON.stringify(ICON_SCALE)};d.style.setProperty('--fs',F[s.fontSize]||1);d.style.setProperty('--is',I[s.iconSize]||1);var c=JSON.parse(localStorage.getItem('${THEME_CSS_KEY}')||'{}');for(var k in c)d.style.setProperty(k,c[k]);var m=s.mode||'auto';if(m==='auto')m=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';d.dataset.mode=m;if(m==='light')d.classList.remove('dark')}}catch(e){}`;
+export const THEME_BOOT = `try{var s=JSON.parse(localStorage.getItem('${THEME_KEY}')||'{}'),d=document.documentElement;if(s.v===2){if(s.style)d.dataset.style=s.style;if(s.layout)d.dataset.layout=s.layout;if(s.radius)d.dataset.radius=s.radius;if(s.motion===false)d.dataset.motion='off';if(typeof s.blur==='number')d.style.setProperty('--blur',s.blur+'px');if(s.font){d.dataset.font=s.font;var FS=${JSON.stringify(FONT_STACKS)};if(FS[s.font])d.style.setProperty('--ff',FS[s.font])}d.dataset.palette=s.preset==='system'?'default':'custom';var F=${JSON.stringify(FONT_SCALE)},I=${JSON.stringify(ICON_SCALE)};d.style.setProperty('--fs',F[s.fontSize]||1);d.style.setProperty('--is',I[s.iconSize]||1);var c=JSON.parse(localStorage.getItem('${THEME_CSS_KEY}')||'{}');for(var k in c)d.style.setProperty(k,c[k]);var m=s.mode||'auto';if(m==='auto')m=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';d.dataset.mode=m;if(m==='light')d.classList.remove('dark')}}catch(e){}`;

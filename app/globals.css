@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600&family=Prompt:wght@400;500;600&family=Sarabun:wght@400;500;600&family=Kanit:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600&family=Noto+Sans+Thai:wght@400;500;600&family=Sarabun:wght@400;500;600&family=Kanit:wght@400;500;600&family=IBM+Plex+Sans+Thai:wght@400;500;600&family=Mitr:wght@400;500;600&family=Pridi:wght@400;500;600&family=Niramit:wght@400;500;600&family=K2D:wght@400;500;600&family=Krub:wght@400;500;600&family=Athiti:wght@400;500;600&family=Bai+Jamjuree:wght@400;500;600&family=Chakra+Petch:wght@400;500;600&family=Mali:wght@400;500;600&family=Maitree:wght@400;500;600&family=Itim&family=Sriracha&display=swap");
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -21,9 +21,9 @@ body {
   background: radial-gradient(ellipse at 80% 0, #172438 0, transparent 42%), var(--bg);
   color: var(--text);
   min-height: 100vh;
-  font-family: "Prompt", "Noto Sans Thai", system-ui, sans-serif;
+  font-family: var(--ff, "Prompt", "Noto Sans Thai", system-ui, sans-serif);
 }
-h1, h2, h3 { font-family: "Prompt", "Noto Sans Thai", system-ui, sans-serif; }
+h1, h2, h3 { font-family: var(--ff, "Prompt", "Noto Sans Thai", system-ui, sans-serif); }
 
 input, select, textarea {
   color-scheme: dark;
@@ -177,13 +177,6 @@ html[data-mode="light"] .tp-panel, html[data-mode="light"] .tp-fab { color: var(
 
 /* ===== ฟอนต์ และขนาดตัวอักษร ===== */
 html { font-size: calc(16px * var(--fs, 1)); }
-html[data-font="noto"] body { font-family: "Noto Sans Thai", system-ui, sans-serif; }
-html[data-font="sarabun"] body { font-family: "Sarabun", "Noto Sans Thai", system-ui, sans-serif; }
-html[data-font="kanit"] body { font-family: "Kanit", "Noto Sans Thai", system-ui, sans-serif; }
-html[data-font="plex"] body { font-family: "IBM Plex Sans Thai", "Noto Sans Thai", system-ui, sans-serif; }
-html[data-font="sarabun"] h1, html[data-font="sarabun"] h2, html[data-font="sarabun"] h3 { font-family: "Sarabun", system-ui, sans-serif; }
-html[data-font="kanit"] h1, html[data-font="kanit"] h2, html[data-font="kanit"] h3 { font-family: "Kanit", system-ui, sans-serif; }
-html[data-font="plex"] h1, html[data-font="plex"] h2, html[data-font="plex"] h3 { font-family: "IBM Plex Sans Thai", system-ui, sans-serif; }
 
 /* ===== รูปแบบเมนู (จอ ≥640px; มือถือเป็นเมนูล่างเสมอ) ===== */
 @media (min-width: 640px) {

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { PRESETS, SIZE_NAMES, applyTheme, contrast, DEFAULT_THEME, derive, loadTheme, normHex, resolveMode, saveTheme, Theme, ThemeFont, ThemeLayout, ThemeMode, ThemeRadius, ThemeStyle } from '@/lib/theme';
+import { FONT_STACKS, PRESETS, SIZE_NAMES, applyTheme, contrast, DEFAULT_THEME, derive, loadTheme, normHex, resolveMode, saveTheme, Theme, ThemeFont, ThemeLayout, ThemeMode, ThemeRadius, ThemeStyle } from '@/lib/theme';
 
 const STYLES: { id: ThemeStyle; name: string; note: string; swatch: string }[] = [
   { id: 'glass', name: 'Glassmorphism', note: 'กระจกเบลอ', swatch: 'linear-gradient(135deg,#1f6f63,#2a4a8c 60%,#7a4a2a)' },
@@ -28,10 +28,22 @@ const MODES: { id: ThemeMode; name: string }[] = [
 ];
 const FONTS: { id: ThemeFont; name: string }[] = [
   { id: 'prompt', name: 'Prompt' },
-  { id: 'noto', name: 'Noto Sans' },
+  { id: 'noto', name: 'Noto Sans Thai' },
   { id: 'sarabun', name: 'Sarabun' },
   { id: 'kanit', name: 'Kanit' },
   { id: 'plex', name: 'IBM Plex' },
+  { id: 'mitr', name: 'Mitr' },
+  { id: 'pridi', name: 'Pridi' },
+  { id: 'niramit', name: 'Niramit' },
+  { id: 'k2d', name: 'K2D' },
+  { id: 'krub', name: 'Krub' },
+  { id: 'athiti', name: 'Athiti' },
+  { id: 'bai', name: 'Bai Jamjuree' },
+  { id: 'chakra', name: 'Chakra Petch' },
+  { id: 'mali', name: 'Mali' },
+  { id: 'maitree', name: 'Maitree' },
+  { id: 'itim', name: 'Itim' },
+  { id: 'sriracha', name: 'Sriracha' },
 ];
 
 const chip = (on: boolean) => `tp-chip${on ? ' on' : ''}`;
@@ -164,19 +176,20 @@ export default function ThemePanel() {
           <div className="tp-sec">ความโค้งมุม</div>
           <Seg items={RADII} value={t.radius} onPick={(r) => set({ radius: r })} />
 
+          <div className="tp-sec">ฟอนต์</div>
+          <div className="tp-grid2">
+            {FONTS.map((f) => (
+              <button key={f.id} type="button" className={chip(t.font === f.id)} style={{ fontFamily: FONT_STACKS[f.id], whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 }} onClick={() => set({ font: f.id })} title={f.name}>
+                {f.name} กขค
+              </button>
+            ))}
+          </div>
+
           <details className="tp-adv">
             <summary>ตั้งค่าขั้นสูง</summary>
             <div className="tp-sec">รูปแบบเมนู</div>
             <Seg items={LAYOUTS} value={t.layout} onPick={(l) => set({ layout: l })} />
             <div className="tp-hint">บนมือถือเมนูจะอยู่ด้านล่างเสมอ</div>
-            <div className="tp-sec">ฟอนต์</div>
-            <div className="tp-grid2">
-              {FONTS.map((f) => (
-                <button key={f.id} type="button" className={chip(t.font === f.id)} onClick={() => set({ font: f.id })}>
-                  {f.name}
-                </button>
-              ))}
-            </div>
             <div className="tp-sec">
               ความเบลอ <span className="tp-val">{t.blur}px</span>
             </div>
