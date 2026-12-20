@@ -1,19 +1,19 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { PALETTES, applyTheme, DEFAULT_THEME, loadTheme, saveTheme, Theme, ThemeFont, ThemeLayout, ThemeMode, ThemePalette, ThemeRadius, ThemeStyle } from '@/lib/theme';
+import { useEffect, useRef, useState } from 'react';
+import { PRESETS, SIZE_NAMES, applyTheme, contrast, DEFAULT_THEME, derive, loadTheme, normHex, resolveMode, saveTheme, Theme, ThemeFont, ThemeLayout, ThemeMode, ThemeRadius, ThemeStyle } from '@/lib/theme';
 
-const STYLES: { id: ThemeStyle; name: string; note: string; swatch: string }[] = [
-  { id: 'glass', name: 'Glassmorphism', note: 'กระจกเบลอ', swatch: 'linear-gradient(135deg,#1f6f63,#2a4a8c 60%,#7a4a2a)' },
-  { id: 'aurora', name: 'Aurora', note: 'แสงสีเคลื่อนไหว', swatch: 'linear-gradient(135deg,#17c9a0,#8a5cff 55%,#ff5caa)' },
-  { id: 'clay', name: 'Claymorphism', note: 'นูนนุ่ม', swatch: 'linear-gradient(135deg,#f6f3ff,#e7e3f4 60%,#ffd6e6)' },
-  { id: 'solid', name: 'Classic', note: 'พื้นทึบ เรียบ', swatch: 'linear-gradient(135deg,#131b27,#0b1018)' },
-  { id: 'brutal', name: 'Brutalism', note: 'ขอบหนา เงาแข็ง', swatch: 'linear-gradient(135deg,#fff 60%,#111 60%)' },
+const STYLES: { id: ThemeStyle; name: string }[] = [
+  { id: 'glass', name: 'Glass' },
+  { id: 'aurora', name: 'Aurora' },
+  { id: 'clay', name: 'Clay' },
+  { id: 'solid', name: 'Classic' },
+  { id: 'brutal', name: 'Brutal' },
 ];
 const LAYOUTS: { id: ThemeLayout; name: string }[] = [
-  { id: 'side', name: 'เมนูซ้าย (มีชื่อ)' },
-  { id: 'rail', name: 'เมนูซ้าย (ไอคอน)' },
-  { id: 'top', name: 'เมนูบน' },
-  { id: 'dock', name: 'เมนูล่างลอย' },
+  { id: 'side', name: 'ซ้าย' },
+  { id: 'rail', name: 'ซ้ายไอคอน' },
+  { id: 'top', name: 'บน' },
+  { id: 'dock', name: 'ล่างลอย' },
 ];
 const RADII: { id: ThemeRadius; name: string }[] = [
   { id: 'sharp', name: 'เหลี่ยม' },
@@ -26,19 +26,32 @@ const MODES: { id: ThemeMode; name: string }[] = [
   { id: 'auto', name: 'ตามเครื่อง' },
 ];
 const FONTS: { id: ThemeFont; name: string }[] = [
-  { id: 'noto', name: 'Noto Sans Thai' },
+  { id: 'prompt', name: 'Prompt' },
+  { id: 'noto', name: 'Noto Sans' },
   { id: 'sarabun', name: 'Sarabun' },
   { id: 'kanit', name: 'Kanit' },
   { id: 'plex', name: 'IBM Plex' },
 ];
-const ACCENTS = ['#50d6ad', '#6aa7ff', '#a78bfa', '#ff7ab6', '#ffb454', '#ff6b6b', '#4dd0e1', '#9be15d'];
 
-const seg = (on: boolean) =>
-  `tp-chip${on ? ' on' : ''}`;
+const chip = (on: boolean) => `tp-chip${on ? ' on' : ''}`;
+
+function Seg<T extends string | number>({ items, value, onPick }: { items: { id: T; name: string }[]; value: T; onPick: (v: T) => void }) {
+  return (
+    <div className="tp-seg">
+      {items.map((x) => (
+        <button key={String(x.id)} type="button" className={chip(value === x.id)} onClick={() => onPick(x.id)} title={x.name} aria-pressed={value === x.id}>
+          {x.name}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function ThemePanel() {
   const [open, setOpen] = useState(false);
   const [t, setT] = useState<Theme>(DEFAULT_THEME);
+  const drawer = useRef<HTMLDivElement>(null);
+  const fab = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const s = loadTheme();
@@ -53,118 +66,115 @@ export default function ThemePanel() {
     return () => mq.removeEventListener?.('change', onMq);
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    drawer.current?.focus();
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      fab.current?.focus();
+    };
+  }, [open]);
+
   const set = (p: Partial<Theme>) => {
     const n = { ...t, ...p };
     setT(n);
     applyTheme(n);
     saveTheme(n);
   };
+  const custom = (p: Partial<Theme>) => set({ preset: 'custom', ...p, mode: p.mode ?? (t.mode === 'auto' && t.preset === 'system' ? resolveMode('auto') : t.mode) });
+
+  const mode = resolveMode(t.mode);
+  const pal = derive(t.accent, t.secondary, mode);
+  const ratio = contrast(pal['--text'], pal['--bg']);
 
   return (
     <div className="tp-root print:hidden">
+      {open && <div className="tp-overlay" onClick={() => setOpen(false)} aria-hidden="true" />}
       {open && (
-        <div className="tp-panel glass" role="dialog" aria-label="ตั้งค่าหน้าตาแอป">
+        <div ref={drawer} tabIndex={-1} className="tp-drawer" role="dialog" aria-modal="true" aria-label="ตั้งค่าธีม">
           <div className="tp-head">
-            <b>หน้าตาแอป</b>
-            <button className="tp-x" onClick={() => setOpen(false)} aria-label="ปิด">
+            <b>ธีมและหน้าตา</b>
+            <button className="tp-x" onClick={() => setOpen(false)} aria-label="ปิดแผงธีม">
               ✕
             </button>
           </div>
 
-          <div className="tp-sec">โหมดสี</div>
-          <div className="tp-row">
-            {MODES.map((m) => (
-              <button key={m.id} className={seg(t.mode === m.id)} onClick={() => set({ mode: m.id })}>
-                {m.name}
-              </button>
-            ))}
-          </div>
-
-          {t.mode !== 'light' && (
-            <>
-              <div className="tp-sec">ชุดสี</div>
-              <div className="tp-row">
-                {(Object.keys(PALETTES) as ThemePalette[]).map((k) => (
-                  <button key={k} className={seg(t.palette === k)} onClick={() => set({ palette: k, accent: PALETTES[k].primary })}>
-                    <span className="tp-dot" style={{ background: PALETTES[k].primary, width: 10, height: 10, display: 'inline-block', marginRight: 5, verticalAlign: 'middle' }} />
-                    {PALETTES[k].name}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-
-          <div className="tp-sec">สไตล์</div>
+          <div className="tp-sec">ธีมสำเร็จรูป</div>
           <div className="tp-grid2">
-            {STYLES.map((s) => (
-              <button key={s.id} className={`tp-style${t.style === s.id ? ' on' : ''}`} onClick={() => set(s.id === 'clay' && t.style !== 'clay' ? { style: s.id, mode: 'light' } : { style: s.id })}>
-                <span className="tp-sw" style={{ background: s.swatch }} />
-                <span className="tp-n">{s.name}</span>
-                <span className="tp-s">{s.note}</span>
+            <button type="button" className={`tp-preset tp-sys${t.preset === 'system' ? ' on' : ''}`} onClick={() => set({ preset: 'system', mode: 'auto', accent: DEFAULT_THEME.accent, secondary: DEFAULT_THEME.secondary })}>
+              <span className="tp-sw2" style={{ background: 'linear-gradient(90deg,#0b1018 50%,#eef1f8 50%)' }} />
+              <span className="nm">ตามระบบ</span>
+              <span className="muted" style={{ fontSize: 11 }}>สว่าง/มืดตามเครื่อง</span>
+            </button>
+            {PRESETS.map((p) => (
+              <button key={p.id} type="button" className={`tp-preset${t.preset === p.id ? ' on' : ''}`} onClick={() => set({ preset: p.id, mode: p.mode, accent: p.primary, secondary: p.secondary })} title={p.name} aria-pressed={t.preset === p.id}>
+                <span className="tp-sw2">
+                  <i style={{ background: p.primary }} />
+                  <i style={{ background: p.secondary }} />
+                </span>
+                <span className="nm">{p.name}</span>
+                <span style={{ fontSize: 11, opacity: 0.7 }}>{p.mode === 'dark' ? '🌙' : '☀'}</span>
               </button>
             ))}
           </div>
 
-          <div className="tp-sec">โทนสีหลัก</div>
-          <div className="tp-colors">
-            {ACCENTS.map((c) => (
-              <button key={c} className={`tp-dot${t.accent.toLowerCase() === c ? ' on' : ''}`} style={{ background: c }} onClick={() => set({ accent: c })} aria-label={c} />
-            ))}
-            <label className="tp-pick" title="เลือกสีเอง">
-              <input type="color" value={t.accent} onChange={(e) => set({ accent: e.target.value })} />
-              <span>เลือกเอง</span>
+          <div className="tp-sec">กำหนดสีเอง</div>
+          <div className="tp-colorrow">
+            <label title="สีหลัก">
+              <input type="color" value={normHex(t.accent, '#50d6ad')} onChange={(e) => custom({ accent: e.target.value })} aria-label="สีหลัก" />
+              <span>สีหลัก {t.accent}</span>
+            </label>
+            <label title="สีรอง">
+              <input type="color" value={normHex(t.secondary, '#6aa7ff')} onChange={(e) => custom({ secondary: e.target.value })} aria-label="สีรอง" />
+              <span>สีรอง {t.secondary}</span>
             </label>
           </div>
+          <div className="tp-sec">โหมดสี</div>
+          <Seg items={MODES} value={t.mode} onPick={(m) => (t.preset === 'system' ? set({ mode: m }) : custom({ mode: m }))} />
+          <div className="tp-hint">{t.preset === 'system' ? 'ใช้สีมาตรฐานของระบบ' : `ชุดสีสร้างจากสีหลักอัตโนมัติ ความต่างตัวอักษร ${ratio.toFixed(1)}:1 (อ่านง่าย)`}</div>
 
-          <div className="tp-sec">รูปแบบเมนู</div>
-          <div className="tp-grid2">
-            {LAYOUTS.map((l) => (
-              <button key={l.id} className={seg(t.layout === l.id)} onClick={() => set({ layout: l.id })}>
-                {l.name}
-              </button>
-            ))}
-          </div>
-          <div className="tp-hint">บนมือถือเมนูจะอยู่ด้านล่างเสมอ</div>
-
+          <div className="tp-sec">ขนาดตัวอักษร</div>
+          <Seg items={SIZE_NAMES.map((n, i) => ({ id: i, name: n }))} value={t.fontSize} onPick={(i) => set({ fontSize: i })} />
+          <div className="tp-sec">ขนาดไอคอน</div>
+          <Seg items={SIZE_NAMES.map((n, i) => ({ id: i, name: n }))} value={t.iconSize} onPick={(i) => set({ iconSize: i })} />
           <div className="tp-sec">ความโค้งมุม</div>
-          <div className="tp-row">
-            {RADII.map((r) => (
-              <button key={r.id} className={seg(t.radius === r.id)} onClick={() => set({ radius: r.id })}>
-                {r.name}
-              </button>
-            ))}
-          </div>
+          <Seg items={RADII} value={t.radius} onPick={(r) => set({ radius: r })} />
 
-          <div className="tp-sec">
-            ความเบลอ <span className="tp-val">{t.blur}px</span>
-          </div>
-          <input className="tp-range" type="range" min={0} max={40} value={t.blur} onChange={(e) => set({ blur: Number(e.target.value) })} />
+          <details className="tp-adv">
+            <summary>ตั้งค่าขั้นสูง</summary>
+            <div className="tp-sec">สไตล์การ์ด</div>
+            <Seg items={STYLES} value={t.style} onPick={(s) => set(s === 'clay' && t.style !== 'clay' ? { style: s, mode: 'light' } : { style: s })} />
+            <div className="tp-sec">รูปแบบเมนู</div>
+            <Seg items={LAYOUTS} value={t.layout} onPick={(l) => set({ layout: l })} />
+            <div className="tp-hint">บนมือถือเมนูจะอยู่ด้านล่างเสมอ</div>
+            <div className="tp-sec">ฟอนต์</div>
+            <div className="tp-grid2">
+              {FONTS.map((f) => (
+                <button key={f.id} type="button" className={chip(t.font === f.id)} onClick={() => set({ font: f.id })}>
+                  {f.name}
+                </button>
+              ))}
+            </div>
+            <div className="tp-sec">
+              ความเบลอ <span className="tp-val">{t.blur}px</span>
+            </div>
+            <input className="tp-range" type="range" min={0} max={40} value={t.blur} onChange={(e) => set({ blur: Number(e.target.value) })} aria-label="ความเบลอ" />
+            <label className="tp-check">
+              <input type="checkbox" checked={t.motion} onChange={(e) => set({ motion: e.target.checked })} />
+              พื้นหลังเคลื่อนไหว
+            </label>
+          </details>
 
-          <div className="tp-sec">ฟอนต์</div>
-          <div className="tp-grid2">
-            {FONTS.map((f) => (
-              <button key={f.id} className={seg(t.font === f.id)} onClick={() => set({ font: f.id })}>
-                {f.name}
-              </button>
-            ))}
-          </div>
-
-          <div className="tp-sec">
-            ขนาดตัวอักษร <span className="tp-val">{Math.round(t.scale * 100)}%</span>
-          </div>
-          <input className="tp-range" type="range" min={90} max={120} step={5} value={Math.round(t.scale * 100)} onChange={(e) => set({ scale: Number(e.target.value) / 100 })} />
-
-          <label className="tp-check">
-            <input type="checkbox" checked={t.motion} onChange={(e) => set({ motion: e.target.checked })} />
-            พื้นหลังเคลื่อนไหว
-          </label>
-
-          <button className="tp-reset" onClick={() => set(DEFAULT_THEME)}>
+          <button type="button" className="tp-reset" onClick={() => set({ ...DEFAULT_THEME })}>
             คืนค่าเริ่มต้น
           </button>
         </div>
       )}
-      <button className="tp-fab glass" onClick={() => setOpen((v) => !v)} aria-label="ตั้งค่าหน้าตาแอป" aria-expanded={open} title="หน้าตาแอป">
+      <button ref={fab} className="tp-fab glass" onClick={() => setOpen((v) => !v)} aria-label="เปิดแผงตั้งค่าธีม" aria-expanded={open} title="ธีมและหน้าตา">
         <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
           <g stroke="#23324a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M16 4C9 4 4 9 4 15.5S9 27 14.5 27c2 0 2.5-1.3 1.7-2.6-.9-1.5.1-3.4 1.9-3.4H22c3.3 0 6-2.5 6-5.6C28 8.7 22.9 4 16 4z" fill="#ffd166" />
