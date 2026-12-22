@@ -10,6 +10,7 @@ import QuotationImport from '@/components/QuotationImport';
 import { supabase } from '@/lib/supabase';
 import { useTaxMonth } from '@/lib/useTaxMonth';
 import { useLock } from '@/lib/useLock';
+import { useLatest } from '@/lib/useLatest';
 import { fromBase, nextSales, invPrefix, today, thDate, baht, thToIso, inTaxMonth } from '@/lib/vat';
 import { r2 } from '@/lib/format';
 import { countLines, HARD_LINES, MAX_LINES } from '@/lib/invoiceSheet';
@@ -22,7 +23,10 @@ const numOrNull = (s: string) => { const n = parseFloat(s); return Number.isFini
 export default function InvoicesPage() {
   const { m, by, tm, setM, setBy } = useTaxMonth();
   const { locked } = useLock(tm);
-  const [list, setList] = useState<any[]>([]);
+  const [data, setData] = useState<{ tm: string; rows: any[] }>({ tm: '', rows: [] });
+  const ready = data.tm === tm; // ข้อมูลในมือเป็นของเดือนที่เลือกอยู่
+  const list = ready ? data.rows : [];
+  const begin = useLatest();
   const [partners, setPartners] = useState<Partner[]>([]);
   const [salesRefs, setSalesRefs] = useState<string[]>([]);
   const [invNos, setInvNos] = useState<string[]>([]);
@@ -37,17 +41,21 @@ export default function InvoicesPage() {
   const [cust, setCust] = useState({ name: '', tax: '', addr: '' });
 
   const load = useCallback(async () => {
+    const live = begin();
     const [i, p, s, n] = await Promise.all([
       supabase.from('invoices').select('*').eq('tax_month', tm).order('inv_no'),
       supabase.from('partners').select('*').eq('type', 'customer').order('name'),
       supabase.from('sales_vat').select('ref_no,inv_no').eq('tax_month', tm),
       supabase.from('invoices').select('inv_no').like('inv_no', `${invPrefix(tm)}%`),
     ]);
-    setList(i.data || []);
+    if (!live()) return;
+    const bad = i.error || p.error || s.error || n.error;
+    if (bad) return setErr(`โหลดข้อมูลไม่สำเร็จ: ${bad.message}`);
+    setData({ tm, rows: i.data || [] });
     setPartners((p.data || []) as Partner[]);
     setSalesRefs((s.data || []).map((x: any) => x.ref_no));
     setInvNos([...(s.data || []), ...(n.data || [])].map((x: any) => x.inv_no));
-  }, [tm]);
+  }, [tm, begin]);
   useEffect(() => { load(); }, [load]);
   const closeForm = useCallback(() => { setOpen(false); setEdit(null); setF(emptyForm()); setItems([emptyItem()]); setErr(''); }, []);
   useEffect(() => { closeForm(); }, [tm, closeForm]);
@@ -216,10 +224,10 @@ export default function InvoicesPage() {
             {lines > MAX_LINES && <p className={`text-sm ${lines > HARD_LINES ? 'err' : 'warn'}`}>{lines > HARD_LINES ? tooLong : `รายการยาว ${lines} บรรทัด (ปกติ ${MAX_LINES}) ใบพิมพ์จะย่อตัวอักษรให้พอดีหน้า`}</p>}
           </div>
           <label className="lbl">หมายเหตุ<textarea className="fld" rows={2} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
-          <div className="text-sm muted">{edit ? 'เลขที่ใบกำกับ (คงเดิม)' : 'เลขที่ใบกำกับที่จะออก'}: <b>{edit ? edit.inv_no : next.inv}</b> · ก่อน VAT <b>{baht(calc.base)}</b> · VAT 7% <b>{baht(calc.vat)}</b> · รวม <b>{baht(calc.base + calc.vat)}</b></div>
+          <div className="text-sm muted">{edit ? 'เลขที่ใบกำกับ (คงเดิม)' : 'เลขที่ใบกำกับที่จะออก'}: <b>{edit ? edit.inv_no : ready ? next.inv : '…'}</b> · ก่อน VAT <b>{baht(calc.base)}</b> · VAT 7% <b>{baht(calc.vat)}</b> · รวม <b>{baht(calc.base + calc.vat)}</b></div>
           {edit
             ? <div className="flex gap-2"><button className="btn btn-pri" disabled={busy} onClick={saveEdit}>{busy ? 'กำลังบันทึก…' : 'บันทึกการแก้ไข'}</button><button className="btn" disabled={busy} onClick={closeForm}>ปิดโดยไม่บันทึก</button></div>
-            : <button className="btn btn-pri" disabled={busy} onClick={issue}>{busy ? 'กำลังออกใบกำกับ…' : 'ออกใบกำกับภาษี'}</button>}
+            : <button className="btn btn-pri" disabled={busy || !ready} onClick={issue}>{busy ? 'กำลังออกใบกำกับ…' : 'ออกใบกำกับภาษี'}</button>}
         </section>
       )}
       <section className="glass tbl-wrap">
@@ -238,7 +246,7 @@ export default function InvoicesPage() {
                 </td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={7} className="muted" style={{ textAlign: 'center', padding: 24 }}>ยังไม่มีใบกำกับในเดือนนี้</td></tr>}
+            {!list.length && <tr><td colSpan={7} className="muted" style={{ textAlign: 'center', padding: 24 }}>{ready ? 'ยังไม่มีใบกำกับในเดือนนี้' : 'กำลังโหลด…'}</td></tr>}
           </tbody>
         </table>
       </section>

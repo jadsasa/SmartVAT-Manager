@@ -7,6 +7,7 @@ import MonthPicker from '@/components/MonthPicker';
 import { monthRows } from '@/lib/monthData';
 import { useTaxMonth } from '@/lib/useTaxMonth';
 import { useLock } from '@/lib/useLock';
+import { useLatest } from '@/lib/useLatest';
 import { openAttachment } from '@/lib/attach';
 import { COMPANY } from '@/lib/vat';
 import { r2, money, TH_MONTH_FULL, thDateShort as thDate } from '@/lib/format';
@@ -69,7 +70,9 @@ function Sheet({ kind, rows, m, by, tin }: { kind: Kind; rows: Row[]; m: number;
 export default function ReportPage() {
   const { m, by, tm, setM, setBy } = useTaxMonth();
   const { locked } = useLock(tm);
-  const [data, setData] = useState<Record<Kind, Row[]>>({ purchase: [], sales: [] });
+  const [got, setGot] = useState<Record<Kind, Row[]> & { tm: string }>({ tm: '', purchase: [], sales: [] });
+  const data = useMemo(() => (got.tm === tm ? got : { purchase: [], sales: [] }), [got, tm]);
+  const begin = useLatest();
   const [view, setView] = useState<View>('list');
   const [show, setShow] = useState<Show>('purchase');
   const [q, setQ] = useState('');
@@ -86,12 +89,13 @@ export default function ReportPage() {
   }, []);
 
   const load = useCallback(async () => {
+    const live = begin();
     setLoading(true); setErr('');
     const get = async (table: 'purchase_vat' | 'sales_vat'): Promise<Row[]> => (await monthRows(table, tm)).map((r) => ({ id: r.id, ref_no: r.ref_no, doc_date: r.doc_date, inv_no: r.inv_no, partner_name: r.partner_name, branch: r.branch || 'สำนักงานใหญ่', tin: r.tin || '', base: r.base_amount || 0, vat: r.vat_amount || 0, att: r.attachment_path, cn: !!r.credit_note_id }));
-    try { const [p, s] = await Promise.all([get('purchase_vat'), get('sales_vat')]); setData({ purchase: p, sales: s }); }
-    catch (e: any) { setErr(e.message); setData({ purchase: [], sales: [] }); }
+    try { const [p, s] = await Promise.all([get('purchase_vat'), get('sales_vat')]); if (!live()) return; setGot({ tm, purchase: p, sales: s }); }
+    catch (e: any) { if (!live()) return; setErr(e.message); }
     setLoading(false);
-  }, [tm]);
+  }, [tm, begin]);
   useEffect(() => { load(); }, [load]);
 
   const filt = useCallback((rs: Row[]) => {
@@ -127,7 +131,7 @@ export default function ReportPage() {
                 <td data-a="">{r.att && <button className="btn btn-sm btn-icon" aria-label="เปิดไฟล์แนบ" onClick={() => openAttachment(r.att!).catch((e) => setErr(e.message))}><Paperclip size={14} /></button>}</td>
               </tr>
             ))}
-            {!rs.length && <tr><td colSpan={8} className="muted" style={{ textAlign: 'center', padding: 24 }}>{filtered ? 'ไม่พบรายการตามตัวกรอง' : 'ยังไม่มีรายการในเดือนนี้'}</td></tr>}
+            {!rs.length && <tr><td colSpan={8} className="muted" style={{ textAlign: 'center', padding: 24 }}>{filtered ? 'ไม่พบรายการตามตัวกรอง' : got.tm === tm ? 'ยังไม่มีรายการในเดือนนี้' : 'กำลังโหลด…'}</td></tr>}
           </tbody>
           <tfoot><tr><td data-t="" colSpan={compact || !P ? 4 : 5}>{filtered ? 'รวมตามตัวกรอง' : 'รวมทั้งสิ้น'}</td><td data-l="มูลค่า" className="num">{money(sum(rs, 'base'))}</td><td data-l="VAT" className="num">{money(sum(rs, 'vat'))}</td><td /></tr></tfoot>
         </table>
@@ -194,7 +198,7 @@ export default function ReportPage() {
         )}
       </div>
 
-      {view === 'print' && (
+      {view === 'print' && got.tm === tm && (
         <div className="glass card-pad overflow-x-auto print:p-0 print:border-0 print:shadow-none">
           <div id="report-print" className="space-y-6">
             {sheets.map((k) => <Sheet key={k} kind={k} rows={data[k]} m={m} by={by} tin={tin} />)}

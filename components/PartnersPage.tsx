@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import PartnerModal, { Partner } from '@/components/PartnerModal';
+import { useLatest } from '@/lib/useLatest';
 import { supabase } from '@/lib/supabase';
 import { tinProblem } from '@/lib/taxid';
 
@@ -15,10 +16,14 @@ export default function PartnersPage() {
   const [err, setErr] = useState('');
   const label = type === 'customer' ? 'ลูกค้า' : 'Supplier';
 
+  const begin = useLatest();
   const load = useCallback(async () => {
-    const { data } = await supabase.from('partners').select('*').eq('type', type).order('name');
+    const live = begin();
+    const { data, error } = await supabase.from('partners').select('*').eq('type', type).order('name');
+    if (!live()) return;
+    if (error) return setErr(`โหลดข้อมูลไม่สำเร็จ: ${error.message}`);
     setRows((data || []) as Partner[]);
-  }, [type]);
+  }, [type, begin]);
   useEffect(() => { load(); }, [load]);
 
   const list = useMemo(() => {

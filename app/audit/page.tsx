@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import AppShell from '@/components/AppShell';
+import { useLatest } from '@/lib/useLatest';
 import { supabase } from '@/lib/supabase';
 
 const TABLES = ['', 'purchase_vat', 'sales_vat', 'invoices', 'credit_notes', 'partners', 'month_locks'];
@@ -17,12 +18,15 @@ export default function AuditPage() {
   const [t, setT] = useState('');
   const [err, setErr] = useState('');
   const [open, setOpen] = useState<number | null>(null);
+  const begin = useLatest();
   const load = useCallback(async () => {
+    const live = begin();
     let q = supabase.from('audit_log').select('*').order('at', { ascending: false }).limit(300);
     if (t) q = q.eq('table_name', t);
     const { data, error } = await q;
+    if (!live()) return;
     setErr(error?.message || ''); setRows(data || []);
-  }, [t]);
+  }, [t, begin]);
   useEffect(() => { load(); }, [load]);
 
   return (

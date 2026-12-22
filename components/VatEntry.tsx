@@ -10,6 +10,7 @@ import ScanButton from '@/components/ScanButton';
 import { supabase } from '@/lib/supabase';
 import { useTaxMonth } from '@/lib/useTaxMonth';
 import { useLock } from '@/lib/useLock';
+import { useLatest } from '@/lib/useLatest';
 import { fromBase, fromTotal, nextPurchaseRef, nextSales, invPrefix, today, thDate, baht, thToIso, inTaxMonth } from '@/lib/vat';
 import { matchPartner, validTaxId } from '@/lib/ocrUtil';
 import { r2 } from '@/lib/format';
@@ -23,7 +24,10 @@ export default function VatEntry({ kind }: { kind: Kind }) {
   const { locked } = useLock(tm);
   const table = kind === 'purchase' ? 'purchase_vat' : 'sales_vat';
   const ptype = kind === 'purchase' ? 'supplier' : 'customer';
-  const [rows, setRows] = useState<any[]>([]);
+  const [data, setData] = useState<{ tm: string; rows: any[] }>({ tm: '', rows: [] });
+  const ready = data.tm === tm; // ข้อมูลในมือเป็นของเดือนที่เลือกอยู่
+  const rows = useMemo(() => (ready ? data.rows : []), [ready, data]);
+  const begin = useLatest();
   const [partners, setPartners] = useState<Partner[]>([]);
   const [dateTxt, setDateTxt] = useState('');
   const [f, setF] = useState(emptyForm);
@@ -38,15 +42,19 @@ export default function VatEntry({ kind }: { kind: Kind }) {
   const [open, setOpen] = useState(false);
 
   const load = useCallback(async () => {
+    const live = begin();
     const [r, p, n] = await Promise.all([
       supabase.from(table).select('*').eq('tax_month', tm).order('doc_date').order('ref_no'),
       supabase.from('partners').select('*').eq('type', ptype).order('name'),
       kind === 'sales' ? supabase.from('invoices').select('inv_no').like('inv_no', `${invPrefix(tm)}%`) : null,
     ]);
+    if (!live()) return;
+    const bad = r.error || p.error || n?.error;
+    if (bad) return setErr(`โหลดข้อมูลไม่สำเร็จ: ${bad.message}`);
     setInvNos((n?.data || []).map((x: any) => x.inv_no));
-    setRows(r.data || []);
+    setData({ tm, rows: r.data || [] });
     setPartners((p.data || []) as Partner[]);
-  }, [table, tm, ptype, kind]);
+  }, [table, tm, ptype, kind, begin]);
   useEffect(() => { load(); }, [load]);
 
   // ภาษีซื้อ: เว้นวันที่ว่างไว้จนกว่าจะอ่านไฟล์หรือกรอกเอง
@@ -182,7 +190,7 @@ export default function VatEntry({ kind }: { kind: Kind }) {
             {calc && <> · ก่อน VAT <b>{baht(calc.base)}</b> · VAT <b>{baht(calc.vat)}</b> · รวม <b>{baht(calc.base + calc.vat)}</b></>}
           </div>
           {err && <p className="text-sm err">{err}</p>}
-          <button onClick={save} disabled={busy} className="btn btn-pri">{busy ? 'กำลังบันทึก…' : edit ? 'บันทึกการแก้ไข' : 'บันทึก'}</button>
+          <button onClick={save} disabled={busy || !ready} className="btn btn-pri">{busy ? 'กำลังบันทึก…' : edit ? 'บันทึกการแก้ไข' : 'บันทึก'}</button>
           <button onClick={() => reset()} disabled={busy} className="btn ml-2">ปิด{edit && 'โดยไม่บันทึก'}</button>
         </section>
       )}
@@ -211,7 +219,7 @@ export default function VatEntry({ kind }: { kind: Kind }) {
                 </tr>
               );
             })}
-            {!rows.length && <tr><td colSpan={9} className="muted" style={{ textAlign: 'center', padding: 24 }}>ยังไม่มีรายการในเดือนนี้</td></tr>}
+            {!rows.length && <tr><td colSpan={9} className="muted" style={{ textAlign: 'center', padding: 24 }}>{ready ? 'ยังไม่มีรายการในเดือนนี้' : 'กำลังโหลด…'}</td></tr>}
           </tbody>
           <tfoot><tr><td data-t="" colSpan={5}>รวมทั้งสิ้น</td><td data-l="มูลค่า" className="num">{baht(tot.b)}</td><td data-l="VAT" className="num">{baht(tot.v)}</td><td colSpan={2} /></tr></tfoot>
         </table>

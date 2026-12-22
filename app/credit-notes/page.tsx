@@ -9,12 +9,16 @@ import type { Partner } from '@/components/PartnerModal';
 import { supabase } from '@/lib/supabase';
 import { useTaxMonth } from '@/lib/useTaxMonth';
 import { useLock } from '@/lib/useLock';
+import { useLatest } from '@/lib/useLatest';
 import { fromBase, fromTotal, nextSales, today, thDate, baht, thToIso } from '@/lib/vat';
 
 export default function CreditNotesPage() {
   const { m, by, tm, setM, setBy } = useTaxMonth();
   const { locked } = useLock(tm);
-  const [list, setList] = useState<any[]>([]);
+  const [data, setData] = useState<{ tm: string; rows: any[] }>({ tm: '', rows: [] });
+  const ready = data.tm === tm;
+  const list = useMemo(() => (ready ? data.rows : []), [ready, data]);
+  const begin = useLatest();
   const [partners, setPartners] = useState<Partner[]>([]);
   const [invoices, setInvoices] = useState<any[]>([]);
   const [salesRefs, setSalesRefs] = useState<string[]>([]);
@@ -24,14 +28,18 @@ export default function CreditNotesPage() {
   const [f, setF] = useState({ kind: 'credit' as 'credit' | 'debit', dateTxt: thDate(today()), invoiceId: '', partnerId: '', orig: '', reason: '', mode: 'base' as 'base' | 'total', amount: '' });
 
   const load = useCallback(async () => {
+    const live = begin();
     const [c, p, i, s] = await Promise.all([
       supabase.from('credit_notes').select('*').eq('tax_month', tm).order('cn_no'),
       supabase.from('partners').select('id,name').eq('type', 'customer').order('name'),
       supabase.from('invoices').select('id,inv_no,partner_id,customer_name').eq('status', 'issued').order('inv_no', { ascending: false }).limit(300),
       supabase.from('sales_vat').select('ref_no').eq('tax_month', tm),
     ]);
-    setList(c.data || []); setPartners((p.data || []) as unknown as Partner[]); setInvoices(i.data || []); setSalesRefs((s.data || []).map((x: any) => x.ref_no));
-  }, [tm]);
+    if (!live()) return;
+    const bad = c.error || p.error || i.error || s.error;
+    if (bad) return setErr(`โหลดข้อมูลไม่สำเร็จ: ${bad.message}`);
+    setData({ tm, rows: c.data || [] }); setPartners((p.data || []) as unknown as Partner[]); setInvoices(i.data || []); setSalesRefs((s.data || []).map((x: any) => x.ref_no));
+  }, [tm, begin]);
   useEffect(() => { load(); }, [load]);
 
   const calc = useMemo(() => { const n = parseFloat(f.amount); if (!n || n <= 0) return null; return f.mode === 'base' ? fromBase(n) : fromTotal(n); }, [f.amount, f.mode]);
@@ -103,7 +111,7 @@ export default function CreditNotesPage() {
             <label className="lbl" style={{ gridColumn: 'span 2' }}>เหตุผล<input className="fld" placeholder="เช่น คืนสินค้า / ส่วนลด / ราคาผิด" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>
           </div>
           <div className="text-sm muted">เลขที่เอกสาร <b>{cnNo}</b>{calc && <> · ก่อน VAT <b>{baht(calc.base)}</b> · VAT <b>{baht(calc.vat)}</b> · ลงภาษีขายเป็น {f.kind === 'credit' ? '−' : '+'}{baht(calc.base + calc.vat)}</>}</div>
-          <button className="btn btn-pri" disabled={busy} onClick={save}>{busy ? 'กำลังบันทึก…' : 'บันทึก'}</button>
+          <button className="btn btn-pri" disabled={busy || !ready} onClick={save}>{busy ? 'กำลังบันทึก…' : 'บันทึก'}</button>
         </section>
       )}
       <section className="glass tbl-wrap">
@@ -117,7 +125,7 @@ export default function CreditNotesPage() {
                 <td data-a="">{!locked && <button className="btn btn-sm btn-icon btn-danger" aria-label="ลบ" onClick={() => del(r)}><Trash2 size={14} /></button>}</td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={9} className="muted" style={{ textAlign: 'center', padding: 24 }}>ยังไม่มีรายการในเดือนนี้</td></tr>}
+            {!list.length && <tr><td colSpan={9} className="muted" style={{ textAlign: 'center', padding: 24 }}>{ready ? 'ยังไม่มีรายการในเดือนนี้' : 'กำลังโหลด…'}</td></tr>}
           </tbody>
         </table>
       </section>

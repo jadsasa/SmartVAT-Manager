@@ -362,10 +362,19 @@ html[data-style="brutal"] .btn-pri, html[data-style="brutal"] .tabs button.on { 
 /* แถวรายการสินค้าในฟอร์มใบกำกับ */
 .item-row { display: grid; gap: 8px; grid-template-columns: minmax(160px, 1fr) 80px 90px 120px 40px; }
 
-/* ===== มือถือ: ตาราง → การ์ด (data-l = ป้ายชื่อ, data-t = หัวการ์ด, data-a = ปุ่ม) ===== */
-@media screen and (max-width: 639px) {
+@media (max-width: 639px) {
   .item-row { grid-template-columns: 1fr 1fr 1.4fr 40px; }
   .item-row > :first-child { grid-column: 1 / -1; }
+}
+
+/* ===== ตาราง → การ์ด เมื่อพื้นที่แคบ (มือถือ/แท็บเล็ต) data-l = ป้ายชื่อ, data-t = หัวการ์ด, data-a = ปุ่ม ===== */
+.tbl-wrap { container-type: inline-size; }
+@container (min-width: 731px) and (max-width: 900px) {
+  .tbl.cards th { padding: 10px 6px; }
+  .tbl.cards td { padding: 9px 6px; font-size: 13px; }
+  .tbl.cards .btn-sm { padding: 0 7px; font-size: 12px; }
+}
+@container (max-width: 730px) {
   .tbl.cards, .tbl.cards tbody, .tbl.cards tfoot { display: block; }
   .tbl.cards thead { display: none; }
   .tbl.cards tr { display: flex; flex-direction: column; padding: 12px 14px; border-top: 1px solid var(--g-line); }
@@ -384,8 +393,15 @@ html[data-style="brutal"] .btn-pri, html[data-style="brutal"] .tabs button.on { 
 }
 
 /* ===== การ์ดสรุปหน้าภาพรวม (5 ใบแถวเดียวบนคอม) ===== */
-.dash-cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); }
-.dash-cards > div { padding: 14px; gap: 9px; min-width: 0; }
+.dash-cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(178px, 1fr)); }
+.dash-cards > .glass { container-type: inline-size; min-width: 0; }
+.dash-card { display: flex; align-items: center; gap: 9px; padding: 14px; }
 .dash-cards .tile-ico { width: calc(36px * var(--is, 1)); height: calc(36px * var(--is, 1)); border-radius: 12px; }
 .dash-cards .stat { min-width: 0; }
 .dash-cards .stat b { font-size: 1.15rem; }
+.stat small, .stat b { white-space: nowrap; }
+/* การ์ดแคบ: ซ่อนไอคอน ให้ตัวเลขมีที่พอเสมอ */
+@container (max-width: 11.9rem) { .dash-card .tile-ico { display: none; } }
+.badge, .tabs button { white-space: nowrap; }
+.tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+@media (max-width: 379px) { .tabs button { padding: 0 9px; font-size: 13px; } }

@@ -1,13 +1,17 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { useLatest } from '@/lib/useLatest';
 import { supabase } from '@/lib/supabase';
 
 export function useLock(tm: string) {
-  const [locked, setLocked] = useState(false);
+  const [lockedTm, setLockedTm] = useState(''); // เดือนที่รู้แน่ว่าล็อกอยู่
+  const locked = lockedTm === tm;
+  const begin = useLatest();
   const reload = useCallback(async () => {
+    const live = begin();
     const { data } = await supabase.from('month_locks').select('tax_month').eq('tax_month', tm).maybeSingle();
-    setLocked(!!data);
-  }, [tm]);
+    if (live()) setLockedTm(data ? tm : '');
+  }, [tm, begin]);
   useEffect(() => { reload(); }, [reload]);
   /** ล็อก/ปลดล็อกเดือน คืนข้อความผิดพลาด (ว่าง = สำเร็จ) */
   const setLock = useCallback(async (on: boolean) => {
