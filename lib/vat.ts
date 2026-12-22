@@ -12,10 +12,10 @@ export const fromTotal = (total: number) => { const vat = r2((total * 7) / 107);
 export const taxMonth = (m: number, buddhistYear: number) => `${String(m).padStart(2, '0')}/${String(buddhistYear % 100).padStart(2, '0')}`;
 /** ภาษีซื้อ: 10/01, 10/02 ... */
 export const nextPurchaseRef = (tm: string, existing: string[]) => `${tm.slice(0, 2)}/${String(maxSeq(existing) + 1).padStart(2, '0')}`;
-/** ภาษีขาย: ref 10/001 และ inv JJM6910001 */
+/** ภาษีขาย: ref 10/01 (รูปแบบเดียวกันทั้งเดือน รายงานเรียงตามเลขนี้) และ inv JJM6910001 */
 export const nextSales = (tm: string, existing: string[]) => {
-  const n = String(maxSeq(existing) + 1).padStart(3, '0');
-  return { ref: `${tm.slice(0, 2)}/${n}`, inv: `JJM${tm.slice(3)}${tm.slice(0, 2)}${n}` };
+  const n = String(maxSeq(existing) + 1);
+  return { ref: `${tm.slice(0, 2)}/${n.padStart(2, '0')}`, inv: `JJM${tm.slice(3)}${tm.slice(0, 2)}${n.padStart(3, '0')}` };
 };
 const maxSeq = (refs: string[]) => Math.max(0, ...refs.map((r) => parseInt(r.split('/')[1] || '0', 10) || 0));
 export const thDate = (iso: string) => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${+y + 543}`; };

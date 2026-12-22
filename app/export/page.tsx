@@ -21,11 +21,13 @@ export default function ExportPage() {
   }
   async function month() {
     const get = async (table: string): Promise<XRow[]> => {
-      const { data, error } = await supabase.from(table).select('*, partners(branch,tax_id)').eq('tax_month', tm).order('ref_no');
+      const { data, error } = await supabase.from(table).select(table === 'sales_vat' ? '*, partners(branch,tax_id), invoices(customer_tax_id)' : '*, partners(branch,tax_id)').eq('tax_month', tm).order('ref_no');
       if (error) throw new Error(error.message);
       return (data || []).map((r: any) => {
         const p = Array.isArray(r.partners) ? r.partners[0] : r.partners;
-        return { doc_date: r.doc_date, inv_no: r.inv_no, ref_no: r.ref_no, partner_name: r.partner_name, branch: p?.branch, tin: p?.tax_id || '', base_amount: +r.base_amount, vat_amount: +r.vat_amount };
+        // ใช้เลขที่พิมพ์บนใบกำกับก่อน ถ้าไม่มีจึงใช้จากทะเบียนคู่ค้า
+        const inv = Array.isArray(r.invoices) ? r.invoices[0] : r.invoices;
+        return { doc_date: r.doc_date, inv_no: r.inv_no, ref_no: r.ref_no, partner_name: r.partner_name, branch: p?.branch, tin: inv?.customer_tax_id || p?.tax_id || '', base_amount: +r.base_amount, vat_amount: +r.vat_amount };
       });
     };
     const [p, s] = await Promise.all([get('purchase_vat'), get('sales_vat')]);
