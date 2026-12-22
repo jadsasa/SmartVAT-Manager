@@ -78,6 +78,6 @@ export async function parseQuotation(file: File): Promise<Quotation> {
   }
   if (!q.items.length) warnings.push('ไม่พบรายการสินค้า/บริการ');
   const lines = q.items.reduce((s, i) => s + i.lines.length, 0);
-  if (lines > 15) warnings.push(`รายการยาว ${lines} บรรทัด เกิน 15 บรรทัดที่พิมพ์ได้ในหน้าเดียว`);
+  if (lines > 15) warnings.push(`รายการยาว ${lines} บรรทัด (ปกติ 15) ใบพิมพ์จะย่อตัวอักษรให้พอดีหน้า`);
   return q;
 }

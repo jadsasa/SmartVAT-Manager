@@ -5,30 +5,16 @@ import AppShell from '@/components/AppShell';
 import MonthPicker from '@/components/MonthPicker';
 import { supabase } from '@/lib/supabase';
 import { useTaxMonth } from '@/lib/useTaxMonth';
+import { carryInto } from '@/lib/monthData';
 import { useLock } from '@/lib/useLock';
 import { baht } from '@/lib/vat';
 import { parseTm, TH_MONTH_FULL, r2 } from '@/lib/format';
-
-/** ภาษีชำระเกินสะสมที่ยกมาถึงต้นเดือน tm ไล่ตั้งแต่เดือนแรกที่มีข้อมูล (ยอดเกินที่ใช้ไม่หมดจะยกต่อไปเรื่อย ๆ) */
-async function carryInto(tm: string): Promise<number> {
-  const key = (t: string) => +(t.slice(3) + t.slice(0, 2));
-  const net: Record<string, number> = {};
-  for (const [table, sign] of [['sales_vat', 1], ['purchase_vat', -1]] as const) {
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await supabase.from(table).select('tax_month,vat_amount').order('id').range(from, from + 999);
-      if (error) throw new Error(error.message);
-      data.forEach((r: any) => { net[r.tax_month] = (net[r.tax_month] || 0) + sign * +r.vat_amount; });
-      if (data.length < 1000) break;
-    }
-  }
-  return Object.keys(net).filter((t) => key(t) < key(tm)).sort((a, b) => key(a) - key(b)).reduce((c, t) => Math.max(0, r2(c - net[t])), 0);
-}
 
 type Sum = { sb: number; sv: number; pb: number; pv: number; cb: number; cv: number; n: number; np: number };
 
 export default function Vat30Page() {
   const { m, by, tm, setM, setBy } = useTaxMonth();
-  const { locked, reload } = useLock(tm);
+  const { locked, setLock } = useLock(tm);
   const [s, setS] = useState<Sum | null>(null);
   const [prev, setPrev] = useState<number | null>(null);
   const [err, setErr] = useState('');
@@ -52,15 +38,8 @@ export default function Vat30Page() {
   }, [tm, calcFor]);
 
   async function toggle() {
-    setErr('');
-    if (locked) {
-      if (!confirm(`ปลดล็อกเดือน ${tm}?`)) return;
-      const { error } = await supabase.from('month_locks').delete().eq('tax_month', tm); if (error) setErr(error.message);
-    } else {
-      if (!confirm(`ล็อกเดือน ${tm}? จะเพิ่ม/แก้/ลบรายการภาษีของเดือนนี้ไม่ได้จนกว่าจะปลดล็อก`)) return;
-      const { error } = await supabase.from('month_locks').insert({ tax_month: tm }); if (error) setErr(error.message);
-    }
-    reload();
+    if (!confirm(locked ? `ปลดล็อกเดือน ${tm}?` : `ล็อกเดือน ${tm}? จะเพิ่ม/แก้/ลบรายการภาษีและใบกำกับของเดือนนี้ไม่ได้จนกว่าจะปลดล็อก`)) return;
+    setErr(await setLock(!locked));
   }
 
   const net = s ? r2(s.sv - s.pv) : 0;

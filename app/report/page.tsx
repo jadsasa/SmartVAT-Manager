@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Printer, Search, Paperclip, Lock, LockOpen } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import MonthPicker from '@/components/MonthPicker';
-import { supabase } from '@/lib/supabase';
+import { monthRows } from '@/lib/monthData';
 import { useTaxMonth } from '@/lib/useTaxMonth';
 import { useLock } from '@/lib/useLock';
 import { openAttachment } from '@/lib/attach';
@@ -80,23 +80,14 @@ export default function ReportPage() {
   const [err, setErr] = useState('');
 
   useEffect(() => {
-    const k = new URLSearchParams(window.location.search).get('kind');
-    if (k === 'sales' || k === 'purchase') setShow(k);
+    const u = new URLSearchParams(window.location.search), k = u.get('kind');
+    if (k === 'sales' || k === 'purchase' || k === 'both') setShow(k);
+    if (u.get('view') === 'print') setView('print');
   }, []);
 
   const load = useCallback(async () => {
     setLoading(true); setErr('');
-    const get = async (table: string): Promise<Row[]> => {
-      let res: any = await supabase.from(table).select(table === 'sales_vat' ? '*, partners(branch,tax_id), invoices(customer_tax_id)' : '*, partners(branch,tax_id)').eq('tax_month', tm).order('ref_no');
-      if (res.error) res = await supabase.from(table).select('*').eq('tax_month', tm).order('ref_no');
-      if (res.error) throw new Error(res.error.message);
-      return (res.data || []).map((r: any) => {
-        const p = Array.isArray(r.partners) ? r.partners[0] : r.partners;
-        // ใช้เลขที่พิมพ์บนใบกำกับก่อน ถ้าไม่มีจึงใช้จากทะเบียนคู่ค้า
-        const inv = Array.isArray(r.invoices) ? r.invoices[0] : r.invoices;
-        return { id: r.id, ref_no: r.ref_no, doc_date: r.doc_date, inv_no: r.inv_no, partner_name: r.partner_name, branch: p?.branch || 'สำนักงานใหญ่', tin: inv?.customer_tax_id || p?.tax_id || '', base: Number(r.base_amount) || 0, vat: Number(r.vat_amount) || 0, att: r.attachment_path || null, cn: !!r.credit_note_id };
-      });
-    };
+    const get = async (table: 'purchase_vat' | 'sales_vat'): Promise<Row[]> => (await monthRows(table, tm)).map((r) => ({ id: r.id, ref_no: r.ref_no, doc_date: r.doc_date, inv_no: r.inv_no, partner_name: r.partner_name, branch: r.branch || 'สำนักงานใหญ่', tin: r.tin || '', base: r.base_amount || 0, vat: r.vat_amount || 0, att: r.attachment_path, cn: !!r.credit_note_id }));
     try { const [p, s] = await Promise.all([get('purchase_vat'), get('sales_vat')]); setData({ purchase: p, sales: s }); }
     catch (e: any) { setErr(e.message); setData({ purchase: [], sales: [] }); }
     setLoading(false);
@@ -124,21 +115,21 @@ export default function ReportPage() {
     return (
       <section className="glass tbl-wrap">
         <div className="p-3 flex justify-between items-center"><b>{P ? 'ภาษีซื้อ' : 'ภาษีขาย'}</b><span className="text-xs muted">{filtered ? `${rs.length}/${data[kind].length}` : rs.length} รายการ</span></div>
-        <table className="tbl">
+        <table className="tbl cards">
           <thead><tr><th>#</th><th>วันที่</th><th>ใบกำกับ</th><th>{P ? 'ผู้ขาย' : 'ลูกค้า'}</th>{!compact && P && <th>สาขา</th>}<th className="num">มูลค่า</th><th className="num">VAT</th><th /></tr></thead>
           <tbody>
             {rs.map((r, i) => (
               <tr key={r.id}>
-                <td>{i + 1}</td><td style={{ whiteSpace: 'nowrap' }}>{thDate(r.doc_date)}</td>
-                <td style={{ whiteSpace: 'nowrap' }}>{r.inv_no}{r.cn && <span className="badge ml-2">ลด/เพิ่มหนี้</span>}</td><td title={r.partner_name} style={{ maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.partner_name}</td>
-                {!compact && P && <td className="muted" style={{ whiteSpace: 'nowrap' }}>{r.branch}</td>}
-                <td className="num" style={r.base < 0 ? { color: '#ff7a7a' } : undefined}>{money(r.base)}</td><td className="num" style={r.vat < 0 ? { color: '#ff7a7a' } : undefined}>{money(r.vat)}</td>
-                <td>{r.att && <button className="btn btn-sm btn-icon" aria-label="เปิดไฟล์แนบ" onClick={() => openAttachment(r.att!).catch((e) => setErr(e.message))}><Paperclip size={14} /></button>}</td>
+                <td data-l="ลำดับ">{i + 1}</td><td data-l="วันที่" style={{ whiteSpace: 'nowrap' }}>{thDate(r.doc_date)}</td>
+                <td data-l="ใบกำกับ" style={{ whiteSpace: 'nowrap' }}>{r.inv_no}{r.cn && <span className="badge ml-2">ลด/เพิ่มหนี้</span>}</td><td data-t="" title={r.partner_name} style={{ maxWidth: 380, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.partner_name}</td>
+                {!compact && P && <td data-l="สาขา" className="muted" style={{ whiteSpace: 'nowrap' }}>{r.branch}</td>}
+                <td data-l="มูลค่า" className="num" style={r.base < 0 ? { color: '#ff7a7a' } : undefined}>{money(r.base)}</td><td data-l="VAT" className="num" style={r.vat < 0 ? { color: '#ff7a7a' } : undefined}>{money(r.vat)}</td>
+                <td data-a="">{r.att && <button className="btn btn-sm btn-icon" aria-label="เปิดไฟล์แนบ" onClick={() => openAttachment(r.att!).catch((e) => setErr(e.message))}><Paperclip size={14} /></button>}</td>
               </tr>
             ))}
             {!rs.length && <tr><td colSpan={8} className="muted" style={{ textAlign: 'center', padding: 24 }}>{filtered ? 'ไม่พบรายการตามตัวกรอง' : 'ยังไม่มีรายการในเดือนนี้'}</td></tr>}
           </tbody>
-          <tfoot><tr><td colSpan={compact || !P ? 4 : 5}>{filtered ? 'รวมตามตัวกรอง' : 'รวมทั้งสิ้น'}</td><td className="num">{money(sum(rs, 'base'))}</td><td className="num">{money(sum(rs, 'vat'))}</td><td /></tr></tfoot>
+          <tfoot><tr><td data-t="" colSpan={compact || !P ? 4 : 5}>{filtered ? 'รวมตามตัวกรอง' : 'รวมทั้งสิ้น'}</td><td data-l="มูลค่า" className="num">{money(sum(rs, 'base'))}</td><td data-l="VAT" className="num">{money(sum(rs, 'vat'))}</td><td /></tr></tfoot>
         </table>
       </section>
     );
@@ -197,7 +188,7 @@ export default function ReportPage() {
         {loading && <div className="text-sm muted">กำลังโหลด…</div>}
 
         {view === 'list' && (
-          <div className="grid gap-3" style={{ gridTemplateColumns: '1fr' }}>
+          <div className="grid gap-3" style={{ gridTemplateColumns: 'minmax(0,1fr)' }}>
             {sheets.map((k) => <div key={k}>{ListTable({ kind: k, compact: true })}</div>)}
           </div>
         )}

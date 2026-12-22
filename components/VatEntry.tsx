@@ -5,6 +5,7 @@ import AppShell from '@/components/AppShell';
 import MonthPicker from '@/components/MonthPicker';
 import LockBanner from '@/components/LockBanner';
 import PartnerModal, { Partner } from '@/components/PartnerModal';
+import PartnerSelect from '@/components/PartnerSelect';
 import ScanButton from '@/components/ScanButton';
 import { supabase } from '@/lib/supabase';
 import { useTaxMonth } from '@/lib/useTaxMonth';
@@ -34,6 +35,7 @@ export default function VatEntry({ kind }: { kind: Kind }) {
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [r, p, n] = await Promise.all([
@@ -48,8 +50,8 @@ export default function VatEntry({ kind }: { kind: Kind }) {
   useEffect(() => { load(); }, [load]);
 
   // ภาษีซื้อ: เว้นวันที่ว่างไว้จนกว่าจะอ่านไฟล์หรือกรอกเอง
-  const reset = useCallback(() => {
-    setEdit(null); setF(emptyForm()); setDateTxt(kind === 'purchase' ? '' : thDate(today()));
+  const reset = useCallback((keepOpen = false) => {
+    setOpen(keepOpen); setEdit(null); setF(emptyForm()); setDateTxt(kind === 'purchase' ? '' : thDate(today()));
     setFile(null); if (fileRef.current) fileRef.current.value = ''; setNote(''); setErr('');
   }, [kind]);
   useEffect(() => { reset(); }, [reset, tm]);
@@ -80,6 +82,13 @@ export default function VatEntry({ kind }: { kind: Kind }) {
     if (!inTaxMonth(iso, tm) && !confirm(`วันที่ ${thDate(iso)} ไม่อยู่ในเดือนภาษี ${tm} บันทึกต่อหรือไม่?`)) return;
     setBusy(true);
     try {
+      if (kind === 'purchase' && f.partnerId) {
+        // บิลเดียวกันอาจถูกลงไว้แล้วในเดือนอื่น
+        const { data: same, error: e0 } = await supabase.from(table).select('id,tax_month,ref_no').eq('partner_id', f.partnerId).eq('inv_no', inv);
+        if (e0) throw new Error(e0.message);
+        const other = same.filter((r: any) => r.id !== edit?.id);
+        if (other.length && !confirm(`บิลเลขที่ ${inv} ของผู้ขายรายนี้ลงไว้แล้วในเดือน ${other.map((r: any) => `${r.tax_month} (${r.ref_no})`).join(', ')} บันทึกซ้ำหรือไม่?`)) { setBusy(false); return; }
+      }
       let attachment_path: string | null = null;
       if (file) attachment_path = await uploadAttachment(table, file);
       const row = { doc_date: iso, inv_no: inv, partner_id: f.partnerId || null, partner_name: keepName ? edit.partner_name : p!.name, base_amount: calc.base, vat_amount: calc.vat };
@@ -88,13 +97,13 @@ export default function VatEntry({ kind }: { kind: Kind }) {
         : await supabase.from(table).insert({ ...row, tax_month: tm, ref_no: preview.ref, attachment_path });
       if (error) { if (attachment_path) await removeAttachment(attachment_path); throw new Error(error.message); }
       if (attachment_path && edit?.attachment_path) await removeAttachment(edit.attachment_path);
-      reset();
+      reset(!edit);
       load();
     } catch (e: any) { setErr(e.message); }
     setBusy(false);
   }
   function startEdit(r: any) {
-    reset();
+    reset(true);
     setEdit(r); setDateTxt(thDate(r.doc_date));
     setF({ inv: r.inv_no, partnerId: r.partner_id || '', mode: 'base', amount: String(+r.base_amount), vat: String(+r.vat_amount) });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -118,7 +127,7 @@ export default function VatEntry({ kind }: { kind: Kind }) {
   }
 
   async function onInvoice(d: any, w: string[], src: File) {
-    setFile(src); if (fileRef.current) fileRef.current.value = '';
+    setOpen(true); setFile(src); if (fileRef.current) fileRef.current.value = '';
     const notes = [...w];
     const p = matchPartner(partners, d.seller_name, d.seller_tax_id);
     if (p) {
@@ -135,16 +144,12 @@ export default function VatEntry({ kind }: { kind: Kind }) {
 
   const title = kind === 'purchase' ? 'ภาษีซื้อ' : 'ภาษีขาย';
   return (
-    <AppShell title={title} sub={`บันทึกรายการ${title} เดือนภาษี ${tm}`} actions={<MonthPicker m={m} by={by} setM={setM} setBy={setBy} />}>
+    <AppShell title={title} sub={`บันทึกรายการ${title} เดือนภาษี ${tm}`} actions={<><MonthPicker m={m} by={by} setM={setM} setBy={setBy} />{!locked && !open && <button className="btn btn-pri" onClick={() => reset(true)}><Plus size={16} />เพิ่มรายการ</button>}</>}>
       {locked && <LockBanner tm={tm} />}
-      {!locked && (
-        <section className="glass card-pad space-y-3">
-          {kind === 'purchase' && (
-            <div className="space-y-1">
-              <ScanButton mode="invoice" label="สแกนใบกำกับภาษีซื้อ" onResult={onInvoice} />
-              {note && <p className="text-sm warn">{note}</p>}
-            </div>
-          )}
+      {!locked && kind === 'purchase' && <ScanButton mode="invoice" label="สแกนใบกำกับภาษีซื้อ" onResult={onInvoice} />}
+      {!locked && open && (
+        <section className="glass card-pad space-y-3 form-card">
+          {note && <p className="text-sm warn">{note}</p>}
           {edit && <b>แก้ไขรายการ {edit.ref_no} · {edit.inv_no}</b>}
           <div className="grid-form">
             <label className="lbl">วันที่ (วว/ดด/พ.ศ.)<input className="fld" inputMode="numeric" placeholder="15/10/2569" value={dateTxt} onChange={(e) => setDateTxt(e.target.value)} /></label>
@@ -154,10 +159,7 @@ export default function VatEntry({ kind }: { kind: Kind }) {
             </label>
             <label className="lbl" style={{ gridColumn: 'span 2' }}>{kind === 'purchase' ? 'ผู้ขาย' : 'ลูกค้า'}
               <div className="flex gap-2">
-                <select className="fld flex-1" value={f.partnerId} onChange={(e) => setF({ ...f, partnerId: e.target.value })}>
-                  <option value="">{edit && !edit.partner_id ? edit.partner_name : '-- เลือก --'}</option>
-                  {partners.map((p) => <option key={p.id} value={p.id}>{p.name}{p.branch !== 'สำนักงานใหญ่' ? ` (${p.branch})` : ''}</option>)}
-                </select>
+                <PartnerSelect name={kind === 'purchase' ? 'ผู้ขาย' : 'ลูกค้า'} partners={partners} value={f.partnerId} onChange={(id) => setF({ ...f, partnerId: id })} empty={edit && !edit.partner_id ? edit.partner_name : '-- เลือก --'} />
                 <button type="button" onClick={() => setModal({})} className="btn"><Plus size={16} />ใหม่</button>
               </div>
             </label>
@@ -181,29 +183,29 @@ export default function VatEntry({ kind }: { kind: Kind }) {
           </div>
           {err && <p className="text-sm err">{err}</p>}
           <button onClick={save} disabled={busy} className="btn btn-pri">{busy ? 'กำลังบันทึก…' : edit ? 'บันทึกการแก้ไข' : 'บันทึก'}</button>
-          {edit && <button onClick={reset} disabled={busy} className="btn ml-2">ปิดโดยไม่บันทึก</button>}
+          <button onClick={() => reset()} disabled={busy} className="btn ml-2">ปิด{edit && 'โดยไม่บันทึก'}</button>
         </section>
       )}
-      {locked && err && <p className="text-sm err">{err}</p>}
+      {(locked || !open) && err && <p className="text-sm err">{err}</p>}
 
       <section className="glass tbl-wrap">
         <div className="flex justify-between items-center p-3"><b>รายงาน{title} เดือน {tm} ({rows.length} รายการ)</b></div>
-        <table className="tbl">
+        <table className="tbl cards">
           <thead><tr>{['ลำดับ', 'วันที่', 'ใบกำกับภาษีเลขที่', 'เลขที่ออกใหม่', 'ชื่อ', 'มูลค่า', 'VAT', 'ไฟล์', ''].map((h) => <th key={h} className={h === 'มูลค่า' || h === 'VAT' ? 'num' : ''}>{h}</th>)}</tr></thead>
           <tbody>
             {rows.map((r, i) => {
               const linked = r.invoice_id || r.credit_note_id;
               return (
                 <tr key={r.id}>
-                  <td>{i + 1}</td><td>{thDate(r.doc_date)}</td>
-                  <td>{r.inv_no}{r.credit_note_id && <span className="badge ml-2">ใบลด/เพิ่มหนี้</span>}</td>
-                  <td>{r.ref_no}</td><td>{r.partner_name}</td>
-                  <td className="num">{baht(+r.base_amount)}</td><td className="num">{baht(+r.vat_amount)}</td>
-                  <td>
+                  <td data-l="ลำดับ">{i + 1}</td><td data-l="วันที่">{thDate(r.doc_date)}</td>
+                  <td data-l="ใบกำกับ">{r.inv_no}{r.credit_note_id && <span className="badge ml-2">ใบลด/เพิ่มหนี้</span>}</td>
+                  <td data-l="เลขที่ออกใหม่">{r.ref_no}</td><td data-t="">{r.partner_name}</td>
+                  <td data-l="มูลค่า" className="num">{baht(+r.base_amount)}</td><td data-l="VAT" className="num">{baht(+r.vat_amount)}</td>
+                  <td data-l="ไฟล์">
                     {r.attachment_path ? <button className="btn btn-sm btn-icon" title="เปิดไฟล์แนบ" onClick={() => openAttachment(r.attachment_path).catch((e) => setErr(e.message))}><Paperclip size={14} /></button>
                       : !locked && <label className="btn btn-sm btn-icon" title="แนบไฟล์"><Plus size={14} /><input type="file" hidden accept="image/*,application/pdf" onChange={(e) => attachLater(r, e.target.files?.[0])} /></label>}
                   </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>{!locked && linked && <a className="btn btn-sm" href={r.invoice_id ? '/invoices' : '/credit-notes'} title="รายการนี้มาจากเอกสาร แก้ไขที่หน้าเอกสาร">{r.invoice_id ? 'แก้ที่ใบกำกับ' : 'ดูใบลด/เพิ่มหนี้'}</a>}
+                  <td data-a="" style={{ whiteSpace: 'nowrap' }}>{!locked && linked && <a className="btn btn-sm" href={r.invoice_id ? '/invoices' : '/credit-notes'} title="รายการนี้มาจากเอกสาร แก้ไขที่หน้าเอกสาร">{r.invoice_id ? 'แก้ที่ใบกำกับ' : 'ดูใบลด/เพิ่มหนี้'}</a>}
                     {!locked && !linked && <button onClick={() => startEdit(r)} disabled={busy} className="btn btn-sm btn-icon" aria-label="แก้ไข"><Pencil size={14} /></button>}{' '}
                     {!locked && !linked && <button onClick={() => del(r)} className="btn btn-sm btn-icon btn-danger" aria-label="ลบ"><Trash2 size={14} /></button>}</td>
                 </tr>
@@ -211,7 +213,7 @@ export default function VatEntry({ kind }: { kind: Kind }) {
             })}
             {!rows.length && <tr><td colSpan={9} className="muted" style={{ textAlign: 'center', padding: 24 }}>ยังไม่มีรายการในเดือนนี้</td></tr>}
           </tbody>
-          <tfoot><tr><td colSpan={5}>รวมทั้งสิ้น</td><td className="num">{baht(tot.b)}</td><td className="num">{baht(tot.v)}</td><td colSpan={2} /></tr></tfoot>
+          <tfoot><tr><td data-t="" colSpan={5}>รวมทั้งสิ้น</td><td data-l="มูลค่า" className="num">{baht(tot.b)}</td><td data-l="VAT" className="num">{baht(tot.v)}</td><td colSpan={2} /></tr></tfoot>
         </table>
       </section>
       {modal && <PartnerModal type={ptype} initial={modal} onClose={() => setModal(null)} onSaved={async (p) => { setModal(null); await load(); setF((x) => ({ ...x, partnerId: p.id })); }} />}

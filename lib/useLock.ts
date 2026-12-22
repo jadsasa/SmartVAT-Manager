@@ -9,5 +9,11 @@ export function useLock(tm: string) {
     setLocked(!!data);
   }, [tm]);
   useEffect(() => { reload(); }, [reload]);
-  return { locked, reload };
+  /** ล็อก/ปลดล็อกเดือน คืนข้อความผิดพลาด (ว่าง = สำเร็จ) */
+  const setLock = useCallback(async (on: boolean) => {
+    const { error } = on ? await supabase.from('month_locks').insert({ tax_month: tm }) : await supabase.from('month_locks').delete().eq('tax_month', tm);
+    await reload();
+    return error?.message || '';
+  }, [tm, reload]);
+  return { locked, reload, setLock };
 }

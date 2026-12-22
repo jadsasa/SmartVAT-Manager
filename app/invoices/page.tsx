@@ -5,12 +5,14 @@ import AppShell from '@/components/AppShell';
 import MonthPicker from '@/components/MonthPicker';
 import LockBanner from '@/components/LockBanner';
 import PartnerModal, { Partner } from '@/components/PartnerModal';
+import PartnerSelect from '@/components/PartnerSelect';
 import QuotationImport from '@/components/QuotationImport';
 import { supabase } from '@/lib/supabase';
 import { useTaxMonth } from '@/lib/useTaxMonth';
 import { useLock } from '@/lib/useLock';
 import { fromBase, nextSales, invPrefix, today, thDate, baht, thToIso, inTaxMonth } from '@/lib/vat';
 import { r2 } from '@/lib/format';
+import { countLines, HARD_LINES, MAX_LINES } from '@/lib/invoiceSheet';
 
 type Item = { description: string; qty: string; unit: string; price: string };
 const emptyItem = (): Item => ({ description: '', qty: '1', unit: 'ชิ้น', price: '' });
@@ -52,6 +54,8 @@ export default function InvoicesPage() {
 
   const base = useMemo(() => r2(items.reduce((s, it) => s + (parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0), 0)), [items]);
   const calc = fromBase(base);
+  const lines = countLines(items.filter((it) => it.description.trim()).map((it) => it.description.trimEnd().split('\n')));
+  const tooLong = `รายการยาว ${lines} บรรทัด พิมพ์ได้สูงสุด ${HARD_LINES} บรรทัดต่อใบ กรุณาแยกเป็นหลายใบ`;
   const next = nextSales(tm, salesRefs, invNos);
 
   async function issue() {
@@ -60,6 +64,7 @@ export default function InvoicesPage() {
     if (!p) return setErr('กรุณาเลือกลูกค้า');
     const valid = items.filter((it) => it.description.trim() && parseFloat(it.price) > 0);
     if (!valid.length) return setErr('กรุณากรอกรายการสินค้า/บริการอย่างน้อย 1 รายการ');
+    if (lines > HARD_LINES) return setErr(tooLong);
     const iso = thToIso(f.dateTxt);
     if (!iso) return setErr('รูปแบบวันที่ไม่ถูกต้อง ใช้ วว/ดด/ปปปป (พ.ศ.)');
     if (!inTaxMonth(iso, tm) && !confirm(`วันที่ ${thDate(iso)} ไม่อยู่ในเดือนภาษี ${tm} ออกต่อหรือไม่?`)) return;
@@ -109,6 +114,7 @@ export default function InvoicesPage() {
     // เก็บบรรทัดที่ไม่มีราคาไว้ด้วย (ใช้เป็นบรรทัดคำอธิบาย)
     const valid = items.filter((it) => it.description.trim());
     if (!valid.length || calc.base <= 0) return setErr('กรุณากรอกรายการสินค้า/บริการที่มีราคาอย่างน้อย 1 รายการ');
+    if (lines > HARD_LINES) return setErr(tooLong);
     const iso = thToIso(f.dateTxt);
     if (!iso) return setErr('รูปแบบวันที่ไม่ถูกต้อง ใช้ วว/ดด/ปปปป (พ.ศ.)');
     if (!inTaxMonth(iso, edit.tax_month) && !confirm(`วันที่ ${thDate(iso)} ไม่อยู่ในเดือนภาษี ${edit.tax_month} บันทึกต่อหรือไม่?`)) return;
@@ -173,15 +179,12 @@ export default function InvoicesPage() {
       {locked && <LockBanner tm={tm} />}
       {err && <p className="text-sm err">{err}</p>}
       {open && !locked && (
-        <section className="glass card-pad space-y-3">
+        <section className="glass card-pad space-y-3 form-card">
           {edit && <b>แก้ไขใบกำกับ {edit.inv_no}</b>}
           <div className="grid-form">
             <label className="lbl" style={{ gridColumn: 'span 2' }}>ลูกค้า
               <div className="flex gap-2">
-                <select className="fld flex-1" value={f.partnerId} onChange={(e) => pickPartner(e.target.value)}>
-                  <option value="">{edit ? '-- ไม่ผูกกับทะเบียนลูกค้า --' : '-- เลือก --'}</option>
-                  {partners.map((p) => <option key={p.id} value={p.id}>{p.name}{p.branch !== 'สำนักงานใหญ่' ? ` (${p.branch})` : ''}</option>)}
-                </select>
+                <PartnerSelect name="ลูกค้า" partners={partners} value={f.partnerId} onChange={pickPartner} empty={edit ? '-- ไม่ผูกกับทะเบียนลูกค้า --' : '-- เลือก --'} />
                 <button type="button" className="btn" onClick={() => setModal(true)}><Plus size={16} />ใหม่</button>
                 {edit && f.partnerId && <button type="button" className="btn" onClick={() => pickPartner(f.partnerId)}>ดึงข้อมูลล่าสุด</button>}
               </div>
@@ -201,7 +204,7 @@ export default function InvoicesPage() {
           <div className="space-y-2">
             <b className="text-sm">รายการ</b>
             {items.map((it, i) => (
-              <div key={i} className="grid gap-2" style={{ gridTemplateColumns: 'minmax(160px,1fr) 80px 90px 120px 40px' }}>
+              <div key={i} className="item-row">
                 <textarea className="fld" style={{ resize: 'vertical' }} rows={it.description.split('\n').length} placeholder="รายละเอียดสินค้า/บริการ" value={it.description} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
                 <input className="fld" inputMode="decimal" placeholder="จำนวน" value={it.qty} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} />
                 <input className="fld" placeholder="หน่วย" value={it.unit} onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, unit: e.target.value } : x)))} />
@@ -210,6 +213,7 @@ export default function InvoicesPage() {
               </div>
             ))}
             <button className="btn btn-sm" onClick={() => setItems([...items, emptyItem()])}><Plus size={14} />เพิ่มรายการ</button>
+            {lines > MAX_LINES && <p className={`text-sm ${lines > HARD_LINES ? 'err' : 'warn'}`}>{lines > HARD_LINES ? tooLong : `รายการยาว ${lines} บรรทัด (ปกติ ${MAX_LINES}) ใบพิมพ์จะย่อตัวอักษรให้พอดีหน้า`}</p>}
           </div>
           <label className="lbl">หมายเหตุ<textarea className="fld" rows={2} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
           <div className="text-sm muted">{edit ? 'เลขที่ใบกำกับ (คงเดิม)' : 'เลขที่ใบกำกับที่จะออก'}: <b>{edit ? edit.inv_no : next.inv}</b> · ก่อน VAT <b>{baht(calc.base)}</b> · VAT 7% <b>{baht(calc.vat)}</b> · รวม <b>{baht(calc.base + calc.vat)}</b></div>
@@ -219,15 +223,15 @@ export default function InvoicesPage() {
         </section>
       )}
       <section className="glass tbl-wrap">
-        <table className="tbl">
+        <table className="tbl cards">
           <thead><tr><th>เลขที่</th><th>วันที่</th><th>ลูกค้า</th><th className="num">ก่อน VAT</th><th className="num">VAT</th><th>สถานะ</th><th /></tr></thead>
           <tbody>
             {list.map((r) => (
               <tr key={r.id}>
-                <td>{r.inv_no}</td><td>{thDate(r.doc_date)}</td><td>{r.customer_name}</td>
-                <td className="num">{baht(+r.base_amount)}</td><td className="num">{baht(+r.vat_amount)}</td>
-                <td><span className={`badge ${r.status === 'void' ? 'badge-bad' : 'badge-ok'}`}>{r.status === 'void' ? 'ยกเลิก' : 'ออกแล้ว'}</span></td>
-                <td style={{ whiteSpace: 'nowrap' }}>
+                <td data-l="เลขที่">{r.inv_no}</td><td data-l="วันที่">{thDate(r.doc_date)}</td><td data-t="">{r.customer_name}</td>
+                <td data-l="ก่อน VAT" className="num">{baht(+r.base_amount)}</td><td data-l="VAT" className="num">{baht(+r.vat_amount)}</td>
+                <td data-l="สถานะ"><span className={`badge ${r.status === 'void' ? 'badge-bad' : 'badge-ok'}`}>{r.status === 'void' ? 'ยกเลิก' : 'ออกแล้ว'}</span></td>
+                <td data-a="" style={{ whiteSpace: 'nowrap' }}>
                   <a className="btn btn-sm" href={`/invoices/print?id=${r.id}`} target="_blank" rel="noreferrer"><Printer size={14} />พิมพ์</a>{' '}
                   {r.status !== 'void' && !locked && <button className="btn btn-sm" disabled={busy} onClick={() => startEdit(r)}><Pencil size={14} />แก้ไข</button>}{' '}
                   {r.status !== 'void' && !locked && <button className="btn btn-sm btn-danger" onClick={() => voidInv(r)}><Ban size={14} />ยกเลิก</button>}

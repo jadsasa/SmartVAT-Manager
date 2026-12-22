@@ -4,7 +4,7 @@ import { money } from './format';
 
 export type SheetData = {
   no: string; date: [number, number, number]; cust: string; addr: string[]; tax: string; po: string; contact: string;
-  credit: string; bill: string; cheque: string;
+  credit: string; bill: string; cheque: string; void?: boolean;
   items: { lines: string[]; qty: number; unit: string; price: number }[];
 };
 export const SHEET_PAGES = [
@@ -25,6 +25,8 @@ export function splitAddr(a: string): string[] {
   return cut > 20 ? [a.slice(0, cut), a.slice(cut + 1)] : [a.slice(0, 62), a.slice(62)];
 }
 
+export const MAX_LINES = 15, HARD_LINES = 30;
+export const countLines = (items: string[][]) => items.reduce((s, l) => s + l.length, 0);
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const bd = (d: [number, number, number]) => `${d[2]}/${String(d[1]).padStart(2, '0')}/${d[0] + 543}`;
 const W = [6.7, .4, 25.1, 4.4, 14.1, .7, 10, 5.1, 6, 5.4, 7.1, 13.1];
@@ -41,7 +43,7 @@ export function buildPage(D: SheetData, P: { title: string; k: string; bill: boo
   const f = (pt: number) => `font-size:calc(var(--k,1)*${pt}pt)`;
   const t = (r: number, c1: number, c2: number, s: string, o: any = {}) => {
     const pd = o.p ?? (r >= 5 && r <= 30 ? 1.8 : 0), pl = o.dx ?? pd;
-    h += `<div class="a ${o.al || ''} ${o.b ? 'b' : ''}" style="left:${mm(X[c1])};top:${mm(Y[r] + (o.dy || 0))};width:${mm(X[c2 + 1] - X[c1])};height:${mm(Y[(o.r2 ?? r) + 1] - Y[r])};padding:0 ${mm(pd)} 0 ${mm(pl)};${f(o.s || 14)}">${esc(s)}</div>`;
+    h += `<div class="a ${o.al || ''} ${o.b ? 'b' : ''}" style="left:${mm(X[c1])};top:${mm(Y[r] + (o.dy || 0))};width:${mm(X[c2 + 1] - X[c1])};height:${mm(o.h ?? Y[(o.r2 ?? r) + 1] - Y[r])};padding:0 ${mm(pd)} 0 ${mm(pl)};${f(o.s || 14)}">${esc(s)}</div>`;
   };
   const box = (r1: number, r2: number, c1: number, c2: number, o = '') => { h += `<div class="bx" style="left:${mm(X[c1])};top:${mm(Y[r1])};width:${mm(X[c2 + 1] - X[c1])};height:${mm(Y[r2 + 1] - Y[r1])};${o}"></div>`; };
   const vl = (c: number, r1: number, r2: number) => { h += `<div class="vl" style="left:${mm(X[c])};top:${mm(Y[r1])};height:${mm(Y[r2 + 1] - Y[r1])}"></div>`; };
@@ -73,16 +75,19 @@ export function buildPage(D: SheetData, P: { title: string; k: string; bill: boo
   t(10, 7, 8, 'จำนวน', { al: 'c', b: 1 }); t(11, 7, 8, 'Qty.', { al: 'c', b: 1, s: 15 });
   t(10, 9, 10, 'ราคา/หน่วย', { al: 'c', b: 1 }); t(11, 9, 10, 'Unit', { al: 'c', b: 1, s: 15 });
   t(10, 11, 11, 'จำนวนเงิน', { al: 'c', b: 1 }); t(11, 11, 11, 'Amount', { al: 'c', b: 1, s: 15 });
-  let row = 13, sum = 0;
+  // ช่องรายการสูง 15 บรรทัด ถ้ายาวกว่านั้นจะบีบระยะบรรทัดและตัวอักษรให้พอดี ไม่ตัดรายการทิ้ง
+  const n = countLines(D.items.map((it) => it.lines)), k = Math.min(1, MAX_LINES / Math.max(1, n));
+  const it14 = k === 1 ? 14 : Math.min(14, 14 * k * 1.15);
+  let row = 0, sum = 0;
+  const cell = (c1: number, c2: number, s: string, al = '') => t(13, c1, c2, s, { al, s: it14, dy: row * 20.1 * PT * k, h: 20.1 * PT * k });
   D.items.forEach((it, i) => {
     sum += it.qty * it.price;
     it.lines.forEach((ln, j) => {
-      if (row > 27) return;
       if (j === 0) {
-        t(row, 0, 1, String(i + 1), { al: 'c' }); t(row, 7, 7, String(it.qty), { al: 'c' }); t(row, 8, 8, it.unit, { al: 'c' });
-        t(row, 9, 10, money(it.price), { al: 'r' }); t(row, 11, 11, money(it.qty * it.price), { al: 'r' });
+        cell(0, 1, String(i + 1), 'c'); cell(7, 7, String(it.qty), 'c'); cell(8, 8, it.unit, 'c');
+        cell(9, 10, money(it.price), 'r'); cell(11, 11, money(it.qty * it.price), 'r');
       }
-      t(row, 2, 6, ln); row++;
+      cell(2, 6, ln); row++;
     });
   });
   const vat = Math.round(sum * 7) / 100, tot = Math.round((sum + vat) * 100) / 100;
@@ -113,6 +118,7 @@ export function buildPage(D: SheetData, P: { title: string; k: string; bill: boo
     t(41, 0, 6, 'หมายเหตุ : กรณีชำระด้วยเช็ค ใบเสร็จรับเงินจะสมบูรณ์ต่อเมื่อเช็คได้รับการชำระแล้ว', { s: 11 });
     t(41, 8, 11, 'ในนาม ' + CO, { s: 11, al: 'r' });
   }
+  if (D.void) h += '<div class="vd">ยกเลิก</div>';
   return `<div class="pw"><div class="pg">${h}</div></div>`;
 }
 
@@ -125,6 +131,7 @@ export const SHEET_CSS = `
 .sheet-root .r{justify-content:flex-end}.sheet-root .c{justify-content:center}.sheet-root .b{font-weight:700}
 .sheet-root .bx{position:absolute;border:.3mm solid #000}
 .sheet-root .ln{position:absolute;border-top:.3mm solid #000}.sheet-root .dt{position:absolute;border-top:.3mm dotted #000}
+.sheet-root .vd{position:absolute;left:0;right:0;top:105mm;text-align:center;font-size:110pt;font-weight:700;line-height:1;color:rgba(200,0,0,.28);transform:rotate(-28deg);-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .sheet-root .vl{position:absolute;border-left:.3mm solid #000}
 @media print{
  @page{size:A4;margin:0}

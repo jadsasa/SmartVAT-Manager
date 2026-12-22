@@ -42,3 +42,5 @@ ICONS.vat30 = `<rect x="5" y="4" width="22" height="24" rx="3" fill="#caffbf"/><
     <circle cx="22" cy="22" r="3.2" fill="#fdffb6"/>`;
 ICONS.audit = `<circle cx="14" cy="14" r="8.5" fill="#bde0fe"/><path d="M20.5 20.5 27 27" fill="none"/>
     <circle cx="11.7" cy="13" r="1.1" fill="#23324a" stroke="none"/><circle cx="16.3" cy="13" r="1.1" fill="#23324a" stroke="none"/><path d="M11.8 16.4q2.2 2 4.4 0" fill="none"/>`;
+ICONS.settings = `<path d="M16 3.5l2.2 3.4 3.9-1 .9 3.9 3.9.9-1 3.9 3.1 2.2-3.1 2.2 1 3.9-3.9.9-.9 3.9-3.9-1L16 28.5l-2.2-3.4-3.9 1-.9-3.9-3.9-.9 1-3.9L3 16.8l3.1-2.2-1-3.9 3.9-.9.9-3.9 3.9 1z" fill="#cbd5e1"/><circle cx="16" cy="16.5" r="6" fill="#fff"/>
+    <circle cx="13.9" cy="15.6" r="1.1" fill="#23324a" stroke="none"/><circle cx="18.1" cy="15.6" r="1.1" fill="#23324a" stroke="none"/><path d="M13.9 18.4q2.1 2 4.2 0" fill="none"/>`;

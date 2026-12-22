@@ -35,7 +35,7 @@ export default function PrintInvoice() {
       const [y, m, dd] = String(inv.doc_date).slice(0, 10).split('-').map(Number);
       setD({
         no: inv.inv_no, date: [y, m, dd], cust: inv.customer_name || '', addr: splitAddr(inv.customer_address || ''), tax: inv.customer_tax_id || '-',
-        po: inv.po_no || '', contact: inv.contact || '', credit: String(inv.credit_days ?? ''), bill: inv.bill_note || '', cheque: inv.pay_method || '',
+        po: inv.po_no || '', contact: inv.contact || '', credit: String(inv.credit_days ?? ''), bill: inv.bill_note || '', cheque: inv.pay_method || '', void: inv.status === 'void',
         items: (it || []).map((x: any) => ({ lines: String(x.description).split('\n'), qty: +x.qty, unit: x.unit || '', price: +x.unit_price })),
       });
       setSt('ok');
@@ -68,6 +68,7 @@ export default function PrintInvoice() {
         <button onClick={() => print('one')} style={{ padding: '6px 14px', border: '1px solid #1d4ed8', borderRadius: 6, background: '#fff', color: '#1d4ed8', cursor: 'pointer', fontWeight: 700 }}>พิมพ์หน้านี้</button>
         <button onClick={() => print('all')} style={{ padding: '6px 14px', border: '1px solid #1d4ed8', borderRadius: 6, background: '#1d4ed8', color: '#fff', cursor: 'pointer', fontWeight: 700 }}>พิมพ์ทั้งชุด 5 หน้า</button>
       </div>
+      {d.void && <div className="sheet-note" style={{ background: '#fde8e8', color: '#b91c1c', padding: '8px 12px', fontWeight: 700, textAlign: 'center' }}>ใบนี้ยกเลิกแล้ว ทุกหน้าจะพิมพ์คำว่า “ยกเลิก” ทับไว้</div>}
       <div ref={stage} className="sheet-stage" style={{ padding: '8px 0 30px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
         {SHEET_PAGES.map((p, i) => (
           <div key={p.tab} className={`pw ${i === cur ? '' : 'hide'}`} style={{ width: 794 * scale, height: 1123 * scale }}

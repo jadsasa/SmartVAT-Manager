@@ -38,18 +38,18 @@ export default function PartnersPage() {
       <input className="fld" placeholder="ค้นหาชื่อ / เลขผู้เสียภาษี / ที่อยู่" value={q} onChange={(e) => setQ(e.target.value)} />
       {err && <p className="text-sm err">{err}</p>}
       <section className="glass tbl-wrap">
-        <table className="tbl">
+        <table className="tbl cards">
           <thead><tr><th>ชื่อ</th><th>สาขา</th><th>เลขผู้เสียภาษี</th><th>ที่อยู่</th><th /></tr></thead>
           <tbody>
             {list.map((p) => {
               const bad = p.tax_id ? tinProblem(p.tax_id) : '';
               return (
                 <tr key={p.id}>
-                  <td>{p.name}{p.name_en && <div className="text-xs muted">{p.name_en}</div>}</td>
-                  <td>{p.branch}</td>
-                  <td>{p.tax_id || <span className="muted">-</span>}{bad && <span className="badge ml-2 warn" title={bad}>ตรวจเลข</span>}</td>
-                  <td className="muted" style={{ maxWidth: 380 }}>{p.address}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
+                  <td data-t="">{p.name}{p.name_en && <div className="text-xs muted">{p.name_en}</div>}</td>
+                  <td data-l="สาขา">{p.branch}</td>
+                  <td data-l="เลขผู้เสียภาษี">{p.tax_id || <span className="muted">-</span>}{bad && <span className="badge ml-2 warn" title={bad}>ตรวจเลข</span>}</td>
+                  <td data-l="ที่อยู่" className="muted" style={{ maxWidth: 380 }}>{p.address}</td>
+                  <td data-a="" style={{ whiteSpace: 'nowrap' }}>
                     <button className="btn btn-sm btn-icon" aria-label="แก้ไข" onClick={() => setModal(p)}><Pencil size={14} /></button>{' '}
                     <button className="btn btn-sm btn-icon btn-danger" aria-label="ลบ" onClick={() => del(p)}><Trash2 size={14} /></button>
                   </td>

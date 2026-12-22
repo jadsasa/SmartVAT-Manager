@@ -1,68 +1,53 @@
 'use client';
 import { useState } from 'react';
-import { FileDown, Database } from 'lucide-react';
+import { Database } from 'lucide-react';
 import AppShell from '@/components/AppShell';
-import MonthPicker from '@/components/MonthPicker';
 import { supabase } from '@/lib/supabase';
+import { ATT_BUCKET } from '@/lib/attach';
 import { today } from '@/lib/vat';
-import { useTaxMonth } from '@/lib/useTaxMonth';
-import { exportMonth, type XRow } from '@/lib/exportXlsx';
+import { fetchAll } from '@/lib/monthData';
 
-const TABLES = ['partners', 'purchase_vat', 'sales_vat', 'invoices', 'invoice_items', 'credit_notes', 'month_locks'];
+const TABLES = ['partners', 'purchase_vat', 'sales_vat', 'invoices', 'invoice_items', 'credit_notes', 'quotation_imports', 'audit_log', 'month_locks'];
 
-export default function ExportPage() {
-  const { m, by, tm, setM, setBy } = useTaxMonth();
+export default function BackupPage() {
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
+  const [done, setDone] = useState('');
 
-  async function run(key: string, fn: () => Promise<void>) {
-    setBusy(key); setErr('');
-    try { await fn(); } catch (e: any) { setErr(e?.message || 'ไม่สำเร็จ'); }
-    setBusy('');
-  }
-  async function month() {
-    const get = async (table: string): Promise<XRow[]> => {
-      const { data, error } = await supabase.from(table).select(table === 'sales_vat' ? '*, partners(branch,tax_id), invoices(customer_tax_id)' : '*, partners(branch,tax_id)').eq('tax_month', tm).order('ref_no');
-      if (error) throw new Error(error.message);
-      return (data || []).map((r: any) => {
-        const p = Array.isArray(r.partners) ? r.partners[0] : r.partners;
-        // ใช้เลขที่พิมพ์บนใบกำกับก่อน ถ้าไม่มีจึงใช้จากทะเบียนคู่ค้า
-        const inv = Array.isArray(r.invoices) ? r.invoices[0] : r.invoices;
-        return { doc_date: r.doc_date, inv_no: r.inv_no, ref_no: r.ref_no, partner_name: r.partner_name, branch: p?.branch, tin: inv?.customer_tax_id || p?.tax_id || '', base_amount: +r.base_amount, vat_amount: +r.vat_amount };
-      });
-    };
-    const [p, s] = await Promise.all([get('purchase_vat'), get('sales_vat')]);
-    await exportMonth(tm, p, s);
-  }
   async function backup() {
-    const out: Record<string, any[]> = {};
-    for (const t of TABLES) {
-      const { data, error } = await supabase.from(t).select('*').limit(50000);
-      if (error) throw new Error(`${t}: ${error.message}`);
-      out[t] = data || [];
-    }
-    const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), tables: out }, null, 1)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `smart-vat-backup-${today()}.json`;
-    a.click(); URL.revokeObjectURL(a.href);
+    setErr(''); setDone(''); setBusy('กำลังดึงข้อมูล…');
+    try {
+      const JSZip = (await import('jszip')).default;
+      const zip = new JSZip(), tables: Record<string, any[]> = {};
+      for (const t of TABLES) tables[t] = await fetchAll(t, '*', t === 'month_locks' ? 'tax_month' : 'id');
+      const paths = [...new Set([...tables.purchase_vat, ...tables.sales_vat].map((r) => r.attachment_path).filter(Boolean) as string[])];
+      const missing: string[] = [];
+      for (const [i, p] of paths.entries()) {
+        setBusy(`กำลังดึงไฟล์แนบ ${i + 1}/${paths.length}…`);
+        const { data, error } = await supabase.storage.from(ATT_BUCKET).download(p);
+        if (error || !data) missing.push(p); else zip.file(`attachments/${p}`, await data.arrayBuffer());
+      }
+      zip.file('data.json', JSON.stringify({ exported_at: new Date().toISOString(), missing_attachments: missing, tables }, null, 1));
+      setBusy('กำลังสร้างไฟล์…');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' }));
+      a.download = `smart-vat-backup-${today()}.zip`;
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      setDone(`สำรองแล้ว ${Object.values(tables).reduce((s, r) => s + r.length, 0).toLocaleString()} แถว และไฟล์แนบ ${paths.length - missing.length} ไฟล์`);
+      if (missing.length) setErr(`ดึงไฟล์แนบไม่ได้ ${missing.length} ไฟล์: ${missing.join(', ')}`);
+    } catch (e: any) { setErr(e?.message || 'สำรองข้อมูลไม่สำเร็จ'); }
+    setBusy('');
   }
 
   return (
-    <AppShell title="ส่งออก / สำรองข้อมูล" sub="Excel รายงานภาษีรายเดือน และไฟล์สำรองข้อมูลทั้งระบบ" actions={<MonthPicker m={m} by={by} setM={setM} setBy={setBy} />}>
+    <AppShell title="สำรองข้อมูล" sub="ดาวน์โหลดข้อมูลทั้งระบบเก็บไว้ในเครื่อง">
       {err && <p className="text-sm err">{err}</p>}
-      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))' }}>
-        <section className="glass card-pad space-y-2">
-          <b>รายงานภาษีซื้อ-ขาย (Excel)</b>
-          <p className="text-sm muted">3 ชีต: สรุป / ภาษีซื้อ / ภาษีขาย เดือน {tm} พร้อมเลขผู้เสียภาษีของคู่ค้า</p>
-          <button className="btn btn-pri" disabled={!!busy} onClick={() => run('m', month)}><FileDown size={16} />{busy === 'm' ? 'กำลังสร้าง…' : 'ดาวน์โหลด'}</button>
-        </section>
-        <section className="glass card-pad space-y-2">
-          <b>สำรองข้อมูลทั้งระบบ (JSON)</b>
-          <p className="text-sm muted">คู่ค้า ภาษีซื้อ/ขาย ใบกำกับ ใบลดหนี้ ล็อกเดือน (ไฟล์แนบเก็บแยกในที่เก็บไฟล์)</p>
-          <button className="btn btn-pri" disabled={!!busy} onClick={() => run('b', backup)}><Database size={16} />{busy === 'b' ? 'กำลังสร้าง…' : 'ดาวน์โหลดไฟล์สำรอง'}</button>
-        </section>
-      </div>
+      <section className="glass card-pad space-y-2">
+        <b>ไฟล์สำรองทั้งระบบ (.zip)</b>
+        <p className="text-sm muted">รวมคู่ค้า ภาษีซื้อ/ขาย ใบกำกับ ใบลด/เพิ่มหนี้ ประวัติแก้ไข และไฟล์แนบทุกไฟล์ (ส่วน Excel รายเดือนอยู่ที่หน้า “ปิดเดือน”)</p>
+        <button className="btn btn-pri" disabled={!!busy} onClick={backup}><Database size={16} />{busy || 'ดาวน์โหลดไฟล์สำรอง'}</button>
+        {done && <p className="text-sm badge-ok" role="status">{done}</p>}
+      </section>
     </AppShell>
   );
 }

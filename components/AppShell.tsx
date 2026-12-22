@@ -5,6 +5,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import Login from '@/components/Login';
 import Nav from '@/components/Nav';
+import SubTabs from '@/components/SubTabs';
 
 export default function AppShell({ title, sub, actions, children }: { title: string; sub?: string; actions?: React.ReactNode; children: React.ReactNode }) {
   const [s, setS] = useState<Session | null | undefined>(undefined);
@@ -30,6 +31,7 @@ export default function AppShell({ title, sub, actions, children }: { title: str
             <button onClick={() => supabase.auth.signOut()} title="ออกจากระบบ" aria-label="ออกจากระบบ" className="btn btn-icon"><LogOut size={16} /></button>
           </div>
         </header>
+        <SubTabs />
         {children}
       </main>
     </>

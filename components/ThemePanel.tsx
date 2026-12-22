@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FONT_STACKS, PRESETS, SIZE_NAMES, applyTheme, contrast, DEFAULT_THEME, derive, loadTheme, normHex, resolveMode, saveTheme, Theme, ThemeFont, ThemeLayout, ThemeMode, ThemeRadius, ThemeStyle } from '@/lib/theme';
 
 const STYLES: { id: ThemeStyle; name: string; note: string; swatch: string }[] = [
@@ -60,37 +60,21 @@ function Seg<T extends string | number>({ items, value, onPick }: { items: { id:
   );
 }
 
-export default function ThemePanel() {
-  const [open, setOpen] = useState(false);
-  const [t, setT] = useState<Theme>(DEFAULT_THEME);
-  const drawer = useRef<HTMLDivElement>(null);
-  const fab = useRef<HTMLButtonElement>(null);
-
+/** ใช้ธีมที่บันทึกไว้ และตามโหมดสว่าง/มืดของเครื่อง (วางใน layout) */
+export default function ThemeBoot() {
   useEffect(() => {
-    const s = loadTheme();
-    setT(s);
-    applyTheme(s);
+    applyTheme(loadTheme());
     const mq = window.matchMedia('(prefers-color-scheme: light)');
-    const onMq = () => {
-      const cur = loadTheme();
-      if (cur.mode === 'auto') applyTheme(cur);
-    };
+    const onMq = () => { const cur = loadTheme(); if (cur.mode === 'auto') applyTheme(cur); };
     mq.addEventListener?.('change', onMq);
     return () => mq.removeEventListener?.('change', onMq);
   }, []);
+  return null;
+}
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    drawer.current?.focus();
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      fab.current?.focus();
-    };
-  }, [open]);
+export function ThemeSettings() {
+  const [t, setT] = useState<Theme>(DEFAULT_THEME);
+  useEffect(() => { setT(loadTheme()); }, []);
 
   const set = (p: Partial<Theme>) => {
     const n = { ...t, ...p };
@@ -105,17 +89,7 @@ export default function ThemePanel() {
   const ratio = contrast(pal['--text'], pal['--bg']);
 
   return (
-    <div className="tp-root print:hidden">
-      {open && <div className="tp-overlay" onClick={() => setOpen(false)} aria-hidden="true" />}
-      {open && (
-        <div ref={drawer} tabIndex={-1} className="tp-drawer" role="dialog" aria-modal="true" aria-label="ตั้งค่าธีม">
-          <div className="tp-head">
-            <b>ธีมและหน้าตา</b>
-            <button className="tp-x" onClick={() => setOpen(false)} aria-label="ปิดแผงธีม">
-              ✕
-            </button>
-          </div>
-
+    <div className="tp-inline">
           <div className="tp-sec">โหมดสี</div>
           <Seg items={MODES} value={t.mode} onPick={(m) => (t.preset === 'system' ? set({ mode: m }) : custom({ mode: m }))} />
           <div className="tp-hint">{t.preset === 'system' ? 'ใช้สีมาตรฐานของระบบ' : `ชุดสีสร้างจากสีหลักอัตโนมัติ ความต่างตัวอักษร ${ratio.toFixed(1)}:1 (อ่านง่าย)`}</div>
@@ -203,18 +177,6 @@ export default function ThemePanel() {
           <button type="button" className="tp-reset" onClick={() => set({ ...DEFAULT_THEME })}>
             คืนค่าเริ่มต้น
           </button>
-        </div>
-      )}
-      <button ref={fab} className="tp-fab glass" onClick={() => setOpen((v) => !v)} aria-label="เปิดแผงตั้งค่าธีม" aria-expanded={open} title="ธีมและหน้าตา">
-        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
-          <g stroke="#23324a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M16 4C9 4 4 9 4 15.5S9 27 14.5 27c2 0 2.5-1.3 1.7-2.6-.9-1.5.1-3.4 1.9-3.4H22c3.3 0 6-2.5 6-5.6C28 8.7 22.9 4 16 4z" fill="#ffd166" />
-            <circle cx="10.5" cy="13" r="1.8" fill="#ff7ab6" />
-            <circle cx="16" cy="9.5" r="1.8" fill="#7bdff2" />
-            <circle cx="21.5" cy="13" r="1.8" fill="#b8f2c9" />
-          </g>
-        </svg>
-      </button>
     </div>
   );
 }

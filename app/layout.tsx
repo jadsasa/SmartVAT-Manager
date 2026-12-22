@@ -1,5 +1,5 @@
 import './globals.css';
-import ThemePanel from '@/components/ThemePanel';
+import ThemeBoot from '@/components/ThemePanel';
 import { THEME_BOOT } from '@/lib/theme';
 
 export const metadata = {
@@ -15,7 +15,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="antialiased">
         {children}
-        <ThemePanel />
+        <ThemeBoot />
       </body>
     </html>
   );

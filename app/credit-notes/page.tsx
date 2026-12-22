@@ -4,6 +4,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import MonthPicker from '@/components/MonthPicker';
 import LockBanner from '@/components/LockBanner';
+import PartnerSelect from '@/components/PartnerSelect';
 import type { Partner } from '@/components/PartnerModal';
 import { supabase } from '@/lib/supabase';
 import { useTaxMonth } from '@/lib/useTaxMonth';
@@ -83,7 +84,7 @@ export default function CreditNotesPage() {
       {locked && <LockBanner tm={tm} />}
       {err && <p className="text-sm err">{err}</p>}
       {open && !locked && (
-        <section className="glass card-pad space-y-3">
+        <section className="glass card-pad space-y-3 form-card">
           <div className="grid-form">
             <label className="lbl">ประเภท<select className="fld" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as any })}><option value="credit">ใบลดหนี้ (ลดยอดขาย)</option><option value="debit">ใบเพิ่มหนี้ (เพิ่มยอดขาย)</option></select></label>
             <label className="lbl">วันที่ (พ.ศ.)<input className="fld" value={f.dateTxt} onChange={(e) => setF({ ...f, dateTxt: e.target.value })} /></label>
@@ -95,7 +96,7 @@ export default function CreditNotesPage() {
             </label>
             <label className="lbl">เลขที่ใบกำกับเดิม<input className="fld" value={f.orig} onChange={(e) => setF({ ...f, orig: e.target.value })} /></label>
             <label className="lbl" style={{ gridColumn: 'span 2' }}>ลูกค้า
-              <select className="fld" value={f.partnerId} onChange={(e) => setF({ ...f, partnerId: e.target.value })}><option value="">-- เลือก --</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+              <PartnerSelect name="ลูกค้า" partners={partners} value={f.partnerId} onChange={(id) => setF({ ...f, partnerId: id })} />
             </label>
             <label className="lbl">กรอกเป็น<select className="fld" value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value as any })}><option value="base">ยอดก่อน VAT</option><option value="total">ยอดรวม VAT</option></select></label>
             <label className="lbl">จำนวนเงิน (บวกเสมอ)<input type="number" step="0.01" className="fld" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></label>
@@ -106,14 +107,14 @@ export default function CreditNotesPage() {
         </section>
       )}
       <section className="glass tbl-wrap">
-        <table className="tbl">
+        <table className="tbl cards">
           <thead><tr><th>เลขที่</th><th>ประเภท</th><th>วันที่</th><th>อ้างอิง</th><th>ลูกค้า</th><th>เหตุผล</th><th className="num">ก่อน VAT</th><th className="num">VAT</th><th /></tr></thead>
           <tbody>
             {list.map((r) => (
               <tr key={r.id}>
-                <td>{r.cn_no}</td><td><span className="badge">{r.kind === 'credit' ? 'ลดหนี้' : 'เพิ่มหนี้'}</span></td><td>{thDate(r.doc_date)}</td><td>{r.orig_inv_no}</td><td>{r.partner_name}</td><td className="muted">{r.reason}</td>
-                <td className="num">{baht(+r.base_amount)}</td><td className="num">{baht(+r.vat_amount)}</td>
-                <td>{!locked && <button className="btn btn-sm btn-icon btn-danger" aria-label="ลบ" onClick={() => del(r)}><Trash2 size={14} /></button>}</td>
+                <td data-l="เลขที่">{r.cn_no}</td><td data-l="ประเภท"><span className="badge">{r.kind === 'credit' ? 'ลดหนี้' : 'เพิ่มหนี้'}</span></td><td data-l="วันที่">{thDate(r.doc_date)}</td><td data-l="อ้างอิง">{r.orig_inv_no}</td><td data-t="">{r.partner_name}</td><td data-l="เหตุผล" className="muted">{r.reason}</td>
+                <td data-l="ก่อน VAT" className="num">{baht(+r.base_amount)}</td><td data-l="VAT" className="num">{baht(+r.vat_amount)}</td>
+                <td data-a="">{!locked && <button className="btn btn-sm btn-icon btn-danger" aria-label="ลบ" onClick={() => del(r)}><Trash2 size={14} /></button>}</td>
               </tr>
             ))}
             {!list.length && <tr><td colSpan={9} className="muted" style={{ textAlign: 'center', padding: 24 }}>ยังไม่มีรายการในเดือนนี้</td></tr>}

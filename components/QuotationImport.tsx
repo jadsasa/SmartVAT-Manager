@@ -5,6 +5,8 @@ import { supabase } from '@/lib/supabase';
 import { parseQuotation, Quotation } from '@/lib/quotation';
 import { fromBase, nextSales, invPrefix, today, baht } from '@/lib/vat';
 import { r2 } from '@/lib/format';
+import PartnerSelect from '@/components/PartnerSelect';
+import { countLines, HARD_LINES } from '@/lib/invoiceSheet';
 import { normName } from '@/lib/ocrUtil';
 
 import type { Partner as P } from '@/components/PartnerModal';
@@ -45,6 +47,8 @@ export default function QuotationImport({ tm, onClose, onDone }: { tm: string; o
     setErr('');
     const bad = ready.find((d) => !d.partnerId || !d.items.length || !d.dateIso);
     if (bad) return setErr(`${bad.filename}: เลือกลูกค้าให้ครบ และตรวจว่ามีรายการสินค้า/วันที่`);
+    const long = ready.find((d) => countLines(d.items.map((x) => x.lines)) > HARD_LINES);
+    if (long) return setErr(`${long.filename}: รายการยาวเกิน ${HARD_LINES} บรรทัดที่พิมพ์ได้ในใบเดียว`);
     setBusy(true);
     try {
       const [refs, nos] = await Promise.all([
@@ -102,7 +106,7 @@ export default function QuotationImport({ tm, onClose, onDone }: { tm: string; o
               {d.warnings.map((w) => <p key={w} className="text-xs warn">{w}</p>)}
               <div className="grid-form">
                 <label className="lbl" style={{ gridColumn: 'span 2' }}>ลูกค้า{!d.partnerId && <span className="warn"> (ไม่พบในระบบ เลือกเอง หรือเพิ่มที่หน้าคู่ค้าก่อน)</span>}
-                  <select className="fld" value={d.partnerId} onChange={(e) => upd(i, { partnerId: e.target.value })}><option value="">-- เลือก --</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+                  <PartnerSelect name="ลูกค้า" partners={partners} value={d.partnerId} onChange={(id) => upd(i, { partnerId: id })} /></label>
                 <label className="lbl">เลขที่ PO<input className="fld" value={d.po} onChange={(e) => upd(i, { po: e.target.value })} /></label>
                 <label className="lbl">เครดิต (วัน หรือ “สด”)<input className="fld" value={d.credit} onChange={(e) => upd(i, { credit: e.target.value })} /></label>
               </div>
