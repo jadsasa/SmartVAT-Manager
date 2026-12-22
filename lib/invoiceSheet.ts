@@ -43,13 +43,14 @@ export function buildPage(D: SheetData, P: { title: string; k: string; bill: boo
   const f = (pt: number) => `font-size:calc(var(--k,1)*${pt}pt)`;
   const t = (r: number, c1: number, c2: number, s: string, o: any = {}) => {
     const pd = o.p ?? (r >= 5 && r <= 30 ? 1.8 : 0), pl = o.dx ?? pd;
-    h += `<div class="a ${o.al || ''} ${o.b ? 'b' : ''}" style="left:${mm(X[c1])};top:${mm(Y[r] + (o.dy || 0))};width:${mm(X[c2 + 1] - X[c1])};height:${mm(o.h ?? Y[(o.r2 ?? r) + 1] - Y[r])};padding:0 ${mm(pd)} 0 ${mm(pl)};${f(o.s || 14)}">${esc(s)}</div>`;
+    // o.fit = บรรทัดที่หน้าเว็บจะย่อให้พอดีช่องได้ ผ่านตัวแปร --fit-<ชื่อ>
+    h += `<div class="a ${o.al || ''} ${o.b ? 'b' : ''}"${o.fit ? ` data-fit="${o.fit}"` : ''} style="left:${mm(X[c1])};top:${mm(Y[r] + (o.dy || 0))};width:${mm(X[c2 + 1] - X[c1])};height:${mm(o.h ?? Y[(o.r2 ?? r) + 1] - Y[r])};padding:0 ${mm(pd)} 0 ${mm(pl)};${o.fit ? `font-size:calc(var(--k,1)*var(--fit-${o.fit},1)*${o.s || 14}pt)` : f(o.s || 14)}">${esc(s)}</div>`;
   };
   const box = (r1: number, r2: number, c1: number, c2: number, o = '') => { h += `<div class="bx" style="left:${mm(X[c1])};top:${mm(Y[r1])};width:${mm(X[c2 + 1] - X[c1])};height:${mm(Y[r2 + 1] - Y[r1])};${o}"></div>`; };
   const vl = (c: number, r1: number, r2: number) => { h += `<div class="vl" style="left:${mm(X[c])};top:${mm(Y[r1])};height:${mm(Y[r2 + 1] - Y[r1])}"></div>`; };
   const hl = (y: number, c1: number, c2: number, cl = 'ln') => { h += `<div class="${cl}" style="left:${mm(X[c1])};top:${mm(y)};width:${mm(X[c2 + 1] - X[c1])}"></div>`; };
   const CO = COMPANY.name;
-  t(0, 0, 11, CO, { s: 22 });
+  t(0, 0, 6, CO, { s: 22, fit: 'co' }); // เครื่องที่ไม่มีฟอนต์ Angsana จะย่อ ไม่ทับหัวเอกสารด้านขวา
   t(0, 6, 11, P.title, { s: 14, al: 'r', b: 1 });
   t(1, 10, 11, 'เอกสารออกเป็นชุด', { s: 11, al: 'r' });
   t(1, 0, 11, 'สำนักงานใหญ่ 82/33 หมู่บ้านมาริสา ซอยสุเหร่าคลองหนึ่ง 5 แขวงบางชัน', { s: 13 });
@@ -57,7 +58,7 @@ export function buildPage(D: SheetData, P: { title: string; k: string; bill: boo
   t(3, 0, 11, 'เลขประจำตัวผู้เสียภาษี  ' + COMPANY.taxId, { s: 13 });
   t(2, 10, 10, 'เลขที่'); t(2, 11, 11, D.no); t(3, 10, 10, 'วันที่ '); t(3, 11, 11, bd(D.date));
   box(5, 8, 0, 5); box(5, 8, 6, 11);
-  t(5, 0, 1, 'ลูกค้า', { dx: 2 }); t(5, 2, 5, D.cust); t(6, 0, 1, 'ที่อยู่', { dx: 2 }); t(6, 2, 5, D.addr[0]); t(7, 2, 5, D.addr[1] || ''); t(8, 2, 5, 'เลขประจำตัวผู้เสียภาษี ' + D.tax);
+  t(5, 0, 1, 'ลูกค้า', { dx: 2 }); t(5, 2, 5, D.cust, { fit: 'cust' }); t(6, 0, 1, 'ที่อยู่', { dx: 2 }); t(6, 2, 5, D.addr[0], { fit: 'a1' }); t(7, 2, 5, D.addr[1] || '', { fit: 'a2' }); t(8, 2, 5, 'เลขประจำตัวผู้เสียภาษี ' + D.tax);
   t(5, 6, 6, 'ใบสั่งซื้อ', { s: 12, dx: 2 }); t(5, 7, 9, D.po, { s: 13 }); t(5, 10, 10, 'วางบิล', { s: 12 }); t(5, 11, 11, D.bill, { s: 11 });
   t(6, 6, 6, 'ผู้ติดต่อ', { s: 12, dx: 2 }); t(6, 7, 9, D.contact, { s: 13 }); t(6, 10, 10, 'รับเช็ค', { s: 12 }); t(6, 11, 11, D.cheque);
   t(7, 6, 6, 'เครดิต', { s: 12, dx: 2 });

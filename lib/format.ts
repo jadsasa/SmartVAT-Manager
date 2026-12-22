@@ -35,3 +35,24 @@ export function invoiceFileName(no: string, company: string): string {
     .replace(/\s*Co\.?,?\s*Ltd\.?\s*$/i, '');
   return `${no} ${name}`.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim();
 }
+
+/** ชื่อนิติบุคคลเต็มสำหรับใบกำกับ: "บจ.ก่วงหง อินดัสตรี้" → "บริษัท ก่วงหง อินดัสตรี้ จำกัด" (ชื่อที่ไม่ใช่ตัวย่อคงเดิม) */
+export function companyFullName(name: string): string {
+  const s = name.replace(/\s*\(?สำนักงานใหญ่\)?\s*$/, '').replace(/\s+/g, ' ').trim();
+  const partnership = s.match(/^(?:หจก\.?|ห้างหุ้นส่วนจำกัด)\s*(.+)$/);
+  if (partnership) return `ห้างหุ้นส่วนจำกัด ${partnership[1]}`;
+  const m = s.match(/^(บริษัท|บมจ\.?|บจก\.?|บจ\.?)\s*(.+)$/);
+  if (!m && !/จำกัด(\s*\(มหาชน\))?$/.test(s)) return s; // โรงแรม ร้านค้า บุคคล ชื่ออังกฤษ
+  const body = m ? m[2] : s;
+  const plc = /^บมจ/.test(m?.[1] || '') || /\(มหาชน\)$/.test(body);
+  const core = body.replace(/\s*\(มหาชน\)$/, '').replace(/\s*จำกัด$/, '');
+  return `บริษัท ${core} จำกัด${plc ? ' (มหาชน)' : ''}`;
+}
+
+/** ที่อยู่ลูกค้าบนใบกำกับต้องระบุสำนักงานใหญ่/สาขา ถ้าในที่อยู่ยังไม่มีให้เติมข้างหน้า */
+export function addressWithBranch(address: string | null | undefined, branch?: string | null, name = ''): string {
+  const a = (address || '').trim();
+  if (/สำนักงานใหญ่|สาขา|head\s*office|branch/i.test(a)) return a;
+  const b = (branch || '').trim() || 'สำนักงานใหญ่';
+  return `${b === 'สำนักงานใหญ่' && name && !/[ก-๙]/.test(name) ? 'Head Office' : b} ${a}`.trim();
+}

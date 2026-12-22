@@ -12,12 +12,13 @@ import { useTaxMonth } from '@/lib/useTaxMonth';
 import { useLock } from '@/lib/useLock';
 import { useLatest } from '@/lib/useLatest';
 import { fromBase, nextSales, invPrefix, today, thDate, baht, thToIso, inTaxMonth } from '@/lib/vat';
-import { r2 } from '@/lib/format';
+import { addressWithBranch, companyFullName, r2 } from '@/lib/format';
 import { countLines, HARD_LINES, MAX_LINES } from '@/lib/invoiceSheet';
 
 type Item = { description: string; qty: string; unit: string; price: string };
 const emptyItem = (): Item => ({ description: '', qty: '1', unit: 'ชิ้น', price: '' });
 const emptyForm = () => ({ partnerId: '', dateTxt: thDate(today()), kind: 'goods', credit: '30', po: '', contact: '', note: '', pay: '' });
+const custOf = (p: Partner) => ({ name: companyFullName(p.name), tax: p.tax_id || '', addr: addressWithBranch(p.address, p.branch, p.name) });
 const numOrNull = (s: string) => { const n = parseFloat(s); return Number.isFinite(n) ? n : null; };
 
 export default function InvoicesPage() {
@@ -70,6 +71,7 @@ export default function InvoicesPage() {
     setErr('');
     const p = partners.find((x) => x.id === f.partnerId);
     if (!p) return setErr('กรุณาเลือกลูกค้า');
+    const full = companyFullName(p.name);
     const valid = items.filter((it) => it.description.trim() && parseFloat(it.price) > 0);
     if (!valid.length) return setErr('กรุณากรอกรายการสินค้า/บริการอย่างน้อย 1 รายการ');
     if (lines > HARD_LINES) return setErr(tooLong);
@@ -78,13 +80,13 @@ export default function InvoicesPage() {
     if (!inTaxMonth(iso, tm) && !confirm(`วันที่ ${thDate(iso)} ไม่อยู่ในเดือนภาษี ${tm} ออกต่อหรือไม่?`)) return;
     setBusy(true);
     const { data: inv, error } = await supabase.from('invoices').insert({
-      inv_no: next.inv, doc_date: iso, tax_month: tm, partner_id: p.id, customer_name: p.name, customer_tax_id: p.tax_id, customer_address: p.address,
+      inv_no: next.inv, doc_date: iso, tax_month: tm, partner_id: p.id, customer_name: full, customer_tax_id: p.tax_id, customer_address: addressWithBranch(p.address, p.branch, p.name),
       po_no: f.po || null, contact: f.contact || null, credit_days: f.credit || '0', bill_note: f.note || null, pay_method: f.pay || null,
       base_amount: calc.base, vat_amount: calc.vat, status: 'issued', invoice_kind: f.kind,
     }).select().single();
     if (error || !inv) { setBusy(false); return setErr(error?.message || 'ออกใบกำกับไม่สำเร็จ'); }
     const { error: e2 } = await supabase.from('invoice_items').insert(valid.map((it, i) => ({ invoice_id: inv.id, sort: i + 1, description: it.description.trim(), qty: parseFloat(it.qty) || 1, unit: it.unit || null, unit_price: parseFloat(it.price) })));
-    const { error: e3 } = await supabase.from('sales_vat').insert({ tax_month: tm, ref_no: next.ref, doc_date: iso, inv_no: next.inv, partner_id: p.id, partner_name: p.name, base_amount: calc.base, vat_amount: calc.vat, invoice_id: inv.id });
+    const { error: e3 } = await supabase.from('sales_vat').insert({ tax_month: tm, ref_no: next.ref, doc_date: iso, inv_no: next.inv, partner_id: p.id, partner_name: full, base_amount: calc.base, vat_amount: calc.vat, invoice_id: inv.id });
     if (e2 || e3) {
       await supabase.from('invoice_items').delete().eq('invoice_id', inv.id);
       await supabase.from('invoices').delete().eq('id', inv.id);
@@ -100,7 +102,7 @@ export default function InvoicesPage() {
     if (error) return setErr(error.message);
     setEdit(r);
     setF({ partnerId: r.partner_id || '', dateTxt: thDate(r.doc_date), kind: r.invoice_kind || '', credit: r.credit_days ?? '', po: r.po_no || '', contact: r.contact || '', note: r.bill_note || '', pay: r.pay_method || '' });
-    setCust({ name: r.customer_name || '', tax: r.customer_tax_id || '', addr: r.customer_address || '' });
+    setCust({ name: companyFullName(r.customer_name || ''), tax: r.customer_tax_id || '', addr: r.customer_address ? addressWithBranch(r.customer_address, partners.find((p) => p.id === r.partner_id)?.branch, r.customer_name) : '' });
     setItems(data?.length ? data.map((x: any) => ({ description: x.description, qty: x.qty == null ? '' : String(+x.qty), unit: x.unit || '', price: x.unit_price == null ? '' : String(+x.unit_price) })) : [emptyItem()]);
     setOpen(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -109,7 +111,7 @@ export default function InvoicesPage() {
   function pickPartner(id: string) {
     setF({ ...f, partnerId: id });
     const p = partners.find((x) => x.id === id);
-    if (edit && p) setCust({ name: p.name, tax: p.tax_id || '', addr: p.address || '' });
+    if (edit && p) setCust(custOf(p));
   }
 
   /** บันทึกการแก้ไข: เลขที่ใบกำกับ เดือนภาษี และเลขอ้างอิงคงเดิม, อัปเดตรายงานภาษีขายไปพร้อมกัน, ถ้าขั้นใดล้มเหลวจะคืนค่าเดิม */
@@ -251,7 +253,7 @@ export default function InvoicesPage() {
         </table>
       </section>
       {imp && <QuotationImport tm={tm} onClose={() => setImp(false)} onDone={() => load()} />}
-      {modal && <PartnerModal type="customer" onClose={() => setModal(false)} onSaved={async (p) => { setModal(false); await load(); setF((x) => ({ ...x, partnerId: p.id })); if (edit) setCust({ name: p.name, tax: p.tax_id || '', addr: p.address || '' }); }} />}
+      {modal && <PartnerModal type="customer" onClose={() => setModal(false)} onSaved={async (p) => { setModal(false); await load(); setF((x) => ({ ...x, partnerId: p.id })); if (edit) setCust(custOf(p)); }} />}
     </AppShell>
   );
 }

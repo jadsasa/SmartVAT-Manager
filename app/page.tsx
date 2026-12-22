@@ -10,6 +10,7 @@ import { useLatest } from '@/lib/useLatest';
 import { carryInto } from '@/lib/monthData';
 import { baht, thDate } from '@/lib/vat';
 import { lastTms, r2 } from '@/lib/format';
+import { normName } from '@/lib/ocrUtil';
 import { ICONS } from '@/lib/icons';
 
 type Mon = { tm: string; sb: number; sv: number; pb: number; pv: number };
@@ -98,9 +99,10 @@ export default function Dashboard() {
       }));
       setMons(rows); setCarry(c);
       const cur = (s.data || []).filter((x: any) => x.tax_month === tm);
-      const by: Record<string, number> = {};
-      cur.forEach((x: any) => { by[x.partner_name] = (by[x.partner_name] || 0) + +x.base_amount; });
-      const all = Object.entries(by).map(([n, v]) => ({ n, v })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
+      // ลูกค้าเดียวกันอาจถูกบันทึกทั้งแบบ "บจ." และ "บริษัท ... จำกัด" ให้นับรวมเป็นรายเดียว
+      const by: Record<string, { n: string; v: number }> = {};
+      cur.forEach((x: any) => { (by[normName(x.partner_name) || x.partner_name] ||= { n: x.partner_name, v: 0 }).v += +x.base_amount; });
+      const all = Object.values(by).map((x) => ({ n: x.n, v: r2(x.v) })).filter((x) => x.v > 0).sort((a, b) => b.v - a.v);
       setTop(all.slice(0, 5));
       const rest = r2(all.slice(5).reduce((a, x) => a + x.v, 0));
       setShare([...all.slice(0, 5), ...(rest > 0 ? [{ n: 'อื่น ๆ', v: rest }] : [])]);

@@ -4,7 +4,7 @@ import { X, Upload, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { parseQuotation, Quotation } from '@/lib/quotation';
 import { fromBase, nextSales, invPrefix, today, baht } from '@/lib/vat';
-import { r2 } from '@/lib/format';
+import { addressWithBranch, companyFullName, r2 } from '@/lib/format';
 import PartnerSelect from '@/components/PartnerSelect';
 import { countLines, HARD_LINES } from '@/lib/invoiceSheet';
 import { normName } from '@/lib/ocrUtil';
@@ -24,7 +24,7 @@ export default function QuotationImport({ tm, onClose, onDone }: { tm: string; o
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  useEffect(() => { supabase.from('partners').select('id,name,tax_id,address').eq('type', 'customer').order('name').then((r) => setPartners((r.data || []) as unknown as P[])); }, []);
+  useEffect(() => { supabase.from('partners').select('id,name,branch,tax_id,address').eq('type', 'customer').order('name').then((r) => setPartners((r.data || []) as unknown as P[])); }, []);
 
   async function pick(files: FileList | null) {
     if (!files) return;
@@ -65,13 +65,13 @@ export default function QuotationImport({ tm, onClose, onDone }: { tm: string; o
         const qi = await supabase.from('quotation_imports').insert({ source_hash: d.hash, source_filename: d.filename }).select().single();
         if (qi.error) throw new Error(`${d.filename}: ${qi.error.message}`);
         const inv = await supabase.from('invoices').insert({
-          inv_no: nx.inv, doc_date: iso, tax_month: tm, partner_id: p.id, customer_name: p.name, customer_tax_id: p.tax_id, customer_address: p.address,
+          inv_no: nx.inv, doc_date: iso, tax_month: tm, partner_id: p.id, customer_name: companyFullName(p.name), customer_tax_id: p.tax_id, customer_address: addressWithBranch(p.address, p.branch, p.name),
           po_no: d.po || null, credit_days: d.credit, base_amount: c.base, vat_amount: c.vat, status: 'issued', invoice_kind: 'goods',
           quotation_import_id: qi.data.id, invoice_group_id: crypto.randomUUID(),
         }).select().single();
         if (inv.error) { await supabase.from('quotation_imports').delete().eq('id', qi.data.id); throw new Error(`${d.filename}: ${inv.error.message}`); }
         const it = await supabase.from('invoice_items').insert(d.items.map((x, i) => ({ invoice_id: inv.data.id, sort: i + 1, description: x.lines.join('\n'), qty: x.qty, unit: x.unit, unit_price: x.price })));
-        const sv = await supabase.from('sales_vat').insert({ tax_month: tm, ref_no: nx.ref, doc_date: iso, inv_no: nx.inv, partner_id: p.id, partner_name: p.name, base_amount: c.base, vat_amount: c.vat, invoice_id: inv.data.id });
+        const sv = await supabase.from('sales_vat').insert({ tax_month: tm, ref_no: nx.ref, doc_date: iso, inv_no: nx.inv, partner_id: p.id, partner_name: companyFullName(p.name), base_amount: c.base, vat_amount: c.vat, invoice_id: inv.data.id });
         if (it.error || sv.error) {
           await supabase.from('invoice_items').delete().eq('invoice_id', inv.data.id);
           await supabase.from('invoices').delete().eq('id', inv.data.id);

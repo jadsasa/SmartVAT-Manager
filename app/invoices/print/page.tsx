@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { invoiceFileName } from '@/lib/format';
+import { addressWithBranch, companyFullName, invoiceFileName } from '@/lib/format';
 import { buildPage, SHEET_CSS, SHEET_PAGES, SheetData, splitAddr } from '@/lib/invoiceSheet';
 
 export default function PrintInvoice() {
@@ -29,12 +29,13 @@ export default function PrintInvoice() {
       const { data: s } = await supabase.auth.getSession();
       if (!s.session) return setSt('noauth');
       if (!id) return setSt('none');
-      const { data: inv } = await supabase.from('invoices').select('*').eq('id', id).maybeSingle();
+      const { data: inv } = await supabase.from('invoices').select('*, partners(branch)').eq('id', id).maybeSingle();
       if (!inv) return setSt('none');
       const { data: it } = await supabase.from('invoice_items').select('*').eq('invoice_id', id).order('sort');
+      const branch = (Array.isArray(inv.partners) ? inv.partners[0] : inv.partners)?.branch;
       const [y, m, dd] = String(inv.doc_date).slice(0, 10).split('-').map(Number);
       setD({
-        no: inv.inv_no, date: [y, m, dd], cust: inv.customer_name || '', addr: splitAddr(inv.customer_address || ''), tax: inv.customer_tax_id || '-',
+        no: inv.inv_no, date: [y, m, dd], cust: companyFullName(inv.customer_name || ''), addr: splitAddr(addressWithBranch(inv.customer_address, branch, inv.customer_name || '')), tax: inv.customer_tax_id || '-',
         po: inv.po_no || '', contact: inv.contact || '', credit: String(inv.credit_days ?? ''), bill: inv.bill_note || '', cheque: inv.pay_method || '', void: inv.status === 'void',
         items: (it || []).map((x: any) => ({ lines: String(x.description).split('\n'), qty: +x.qty, unit: x.unit || '', price: +x.unit_price })),
       });
@@ -52,6 +53,27 @@ export default function PrintInvoice() {
     } catch {}
     return () => window.removeEventListener('resize', fit);
   }, [st]);
+
+  // ชื่อ/ที่อยู่ลูกค้าที่ยาวเกินช่อง: ย่อเฉพาะบรรทัดนั้น (วัดจากหน้าที่เห็นอยู่ แล้วใช้ค่าเดียวกันทั้ง 5 หน้า)
+  useEffect(() => {
+    if (!d) return;
+    let live = true;
+    const fitText = () => {
+      const el = root.current;
+      if (!live || !el) return;
+      el.querySelectorAll<HTMLElement>('.pw:not(.hide) [data-fit]').forEach((x) => {
+        const name = `--fit-${x.dataset.fit}`, cs = getComputedStyle(x), g = document.createRange();
+        el.style.removeProperty(name);
+        g.selectNodeContents(x);
+        const zoom = x.getBoundingClientRect().width / x.offsetWidth || 1;
+        const need = g.getBoundingClientRect().width / zoom, room = x.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        if (need > room) el.style.setProperty(name, String(Math.max(0.6, (room / need) * 0.99)));
+      });
+    };
+    fitText();
+    document.fonts?.ready.then(fitText);
+    return () => { live = false; };
+  }, [d]);
 
   if (st === 'load') return <p style={{ padding: 24 }}>กำลังโหลด…</p>;
   if (st === 'noauth') return <p style={{ padding: 24 }}>กรุณาเข้าสู่ระบบก่อน แล้วเปิดลิงก์นี้อีกครั้ง</p>;
