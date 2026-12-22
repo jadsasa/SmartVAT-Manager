@@ -28,7 +28,7 @@ export function splitAddr(a: string): string[] {
 export const MAX_LINES = 15, HARD_LINES = 30;
 export const countLines = (items: string[][]) => items.reduce((s, l) => s + l.length, 0);
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const bd = (d: [number, number, number]) => `${d[2]}/${String(d[1]).padStart(2, '0')}/${d[0] + 543}`;
+const bd = (d: [number, number, number]) => `${String(d[2]).padStart(2, '0')}/${String(d[1]).padStart(2, '0')}/${d[0] + 543}`;
 const W = [6.7, .4, 25.1, 4.4, 14.1, .7, 10, 5.1, 6, 5.4, 7.1, 13.1];
 const S = 190 / W.reduce((a, b) => a + b, 0);
 const H = [25.5, 20.1, 20.1, 20.1, 12.75, 21.75, 21, 21, 21, 4.5, 21, 14.25, 2.25, ...Array(15).fill(20.1), 21, 21, 21.75, 5.25, 13.5, 23.25, 23.25, 20.25, 21, 11.25, 21, 9.75, 21, 15];
@@ -50,8 +50,8 @@ export function buildPage(D: SheetData, P: { title: string; k: string; bill: boo
   const vl = (c: number, r1: number, r2: number) => { h += `<div class="vl" style="left:${mm(X[c])};top:${mm(Y[r1])};height:${mm(Y[r2 + 1] - Y[r1])}"></div>`; };
   const hl = (y: number, c1: number, c2: number, cl = 'ln') => { h += `<div class="${cl}" style="left:${mm(X[c1])};top:${mm(y)};width:${mm(X[c2 + 1] - X[c1])}"></div>`; };
   const CO = COMPANY.name;
-  t(0, 0, 6, CO, { s: 22, fit: 'co', w: 108 }); // เครื่องที่ไม่มีฟอนต์ Angsana จะย่อ ไม่ทับหัวเอกสารด้านขวา
-  t(0, 6, 11, P.title, { s: 14, al: 'r', b: 1 });
+  t(0, 0, 6, CO, { s: 22, fit: 'co', w: 98.3 }); // เครื่องที่ไม่มีฟอนต์ Angsana จะย่อ ไม่ทับหัวเอกสารด้านขวา
+  t(0, 6, 11, P.title, { s: 18, al: 'r', b: 1, fit: 'title' });
   t(1, 10, 11, 'เอกสารออกเป็นชุด', { s: 11, al: 'r' });
   t(1, 0, 11, 'สำนักงานใหญ่ 82/33 หมู่บ้านมาริสา ซอยสุเหร่าคลองหนึ่ง 5 แขวงบางชัน', { s: 13 });
   t(2, 0, 11, 'เขตคลองสามวา กรุงเทพฯ  10510', { s: 13 });
@@ -79,13 +79,16 @@ export function buildPage(D: SheetData, P: { title: string; k: string; bill: boo
   // ช่องรายการสูง 15 บรรทัด ถ้ายาวกว่านั้นจะบีบระยะบรรทัดและตัวอักษรให้พอดี ไม่ตัดรายการทิ้ง
   const n = countLines(D.items.map((it) => it.lines)), k = Math.min(1, MAX_LINES / Math.max(1, n));
   const it14 = k === 1 ? 14 : Math.min(14, 14 * k * 1.15);
-  let row = 0, sum = 0;
+  let row = 0, sum = 0, no = 0;
   const cell = (c1: number, c2: number, s: string, al = '') => t(13, c1, c2, s, { al, s: it14, dy: row * 20.1 * PT * k, h: 20.1 * PT * k });
-  D.items.forEach((it, i) => {
+  D.items.forEach((it) => {
+    // ไม่มีทั้งจำนวนและราคา = บรรทัดคำอธิบาย (เช่น SN) ไม่มีลำดับและไม่พิมพ์เลข 0 ตามแบบไฟล์ต้นฉบับ
+    const detail = !it.qty && !it.price;
+    if (!detail) no++;
     sum += it.qty * it.price;
     it.lines.forEach((ln, j) => {
-      if (j === 0) {
-        cell(0, 1, String(i + 1), 'c'); cell(7, 7, String(it.qty), 'c'); cell(8, 8, it.unit, 'c');
+      if (j === 0 && !detail) {
+        cell(0, 1, String(no), 'c'); cell(7, 7, String(it.qty), 'c'); cell(8, 8, it.unit, 'c');
         cell(9, 10, money(it.price), 'r'); cell(11, 11, money(it.qty * it.price), 'r');
       }
       cell(2, 6, ln); row++;
