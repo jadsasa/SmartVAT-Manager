@@ -26,3 +26,12 @@ export const lastTms = (tm: string, n: number) => {
   while (out.length < n) out.unshift(prevTm(out[0]));
   return out;
 };
+
+/** ชื่อไฟล์ใบกำกับ: "เลขที่ ชื่อบริษัท" แบบเดียวกับไฟล์ต้นฉบับ (ตัดคำนำหน้า/ท้ายนิติบุคคล และอักขระที่ Windows ห้ามใช้) */
+export function invoiceFileName(no: string, company: string): string {
+  const name = company
+    .replace(/^\s*(บริษัท|บมจ\.?|บจก\.?|บจ\.?|หจก\.?|ห้างหุ้นส่วนจำกัด)\s*/, '')
+    .replace(/\s*จำกัด\s*(\(มหาชน\))?\s*(\(?สำนักงานใหญ่\)?)?\s*$/, '')
+    .replace(/\s*Co\.?,?\s*Ltd\.?\s*$/i, '');
+  return `${no} ${name}`.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim();
+}

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
+import { invoiceFileName } from '@/lib/format';
 import { buildPage, SHEET_CSS, SHEET_PAGES, SheetData, splitAddr } from '@/lib/invoiceSheet';
 
 export default function PrintInvoice() {
@@ -18,6 +19,9 @@ export default function PrintInvoice() {
     window.addEventListener('afterprint', reset);
     return () => window.removeEventListener('afterprint', reset);
   }, []);
+
+  // Chrome ใช้ชื่อหน้าเว็บเป็นชื่อไฟล์ตอนบันทึก PDF
+  useEffect(() => { if (d) document.title = invoiceFileName(d.no, d.cust); }, [d]);
 
   useEffect(() => {
     (async () => {
