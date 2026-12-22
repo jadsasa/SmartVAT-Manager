@@ -9,14 +9,13 @@ import QuotationImport from '@/components/QuotationImport';
 import { supabase } from '@/lib/supabase';
 import { useTaxMonth } from '@/lib/useTaxMonth';
 import { useLock } from '@/lib/useLock';
-import { fromBase, nextSales, thDate, baht, thToIso, inTaxMonth } from '@/lib/vat';
+import { fromBase, nextSales, invPrefix, today, thDate, baht, thToIso, inTaxMonth } from '@/lib/vat';
 import { r2 } from '@/lib/format';
 
 type Item = { description: string; qty: string; unit: string; price: string };
 const emptyItem = (): Item => ({ description: '', qty: '1', unit: 'ชิ้น', price: '' });
 const emptyForm = () => ({ partnerId: '', dateTxt: thDate(today()), kind: 'goods', credit: '30', po: '', contact: '', note: '', pay: '' });
 const numOrNull = (s: string) => { const n = parseFloat(s); return Number.isFinite(n) ? n : null; };
-const today = () => new Date().toISOString().slice(0, 10);
 
 export default function InvoicesPage() {
   const { m, by, tm, setM, setBy } = useTaxMonth();
@@ -24,6 +23,7 @@ export default function InvoicesPage() {
   const [list, setList] = useState<any[]>([]);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [salesRefs, setSalesRefs] = useState<string[]>([]);
+  const [invNos, setInvNos] = useState<string[]>([]);
   const [open, setOpen] = useState(false);
   const [modal, setModal] = useState(false);
   const [imp, setImp] = useState(false);
@@ -35,14 +35,16 @@ export default function InvoicesPage() {
   const [cust, setCust] = useState({ name: '', tax: '', addr: '' });
 
   const load = useCallback(async () => {
-    const [i, p, s] = await Promise.all([
+    const [i, p, s, n] = await Promise.all([
       supabase.from('invoices').select('*').eq('tax_month', tm).order('inv_no'),
       supabase.from('partners').select('*').eq('type', 'customer').order('name'),
-      supabase.from('sales_vat').select('ref_no').eq('tax_month', tm),
+      supabase.from('sales_vat').select('ref_no,inv_no').eq('tax_month', tm),
+      supabase.from('invoices').select('inv_no').like('inv_no', `${invPrefix(tm)}%`),
     ]);
     setList(i.data || []);
     setPartners((p.data || []) as Partner[]);
     setSalesRefs((s.data || []).map((x: any) => x.ref_no));
+    setInvNos([...(s.data || []), ...(n.data || [])].map((x: any) => x.inv_no));
   }, [tm]);
   useEffect(() => { load(); }, [load]);
   const closeForm = useCallback(() => { setOpen(false); setEdit(null); setF(emptyForm()); setItems([emptyItem()]); setErr(''); }, []);
@@ -50,7 +52,7 @@ export default function InvoicesPage() {
 
   const base = useMemo(() => r2(items.reduce((s, it) => s + (parseFloat(it.qty) || 0) * (parseFloat(it.price) || 0), 0)), [items]);
   const calc = fromBase(base);
-  const next = nextSales(tm, salesRefs);
+  const next = nextSales(tm, salesRefs, invNos);
 
   async function issue() {
     setErr('');

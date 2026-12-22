@@ -7,7 +7,22 @@ import { supabase } from '@/lib/supabase';
 import { useTaxMonth } from '@/lib/useTaxMonth';
 import { useLock } from '@/lib/useLock';
 import { baht } from '@/lib/vat';
-import { prevTm, parseTm, TH_MONTH_FULL, r2 } from '@/lib/format';
+import { parseTm, TH_MONTH_FULL, r2 } from '@/lib/format';
+
+/** ภาษีชำระเกินสะสมที่ยกมาถึงต้นเดือน tm ไล่ตั้งแต่เดือนแรกที่มีข้อมูล (ยอดเกินที่ใช้ไม่หมดจะยกต่อไปเรื่อย ๆ) */
+async function carryInto(tm: string): Promise<number> {
+  const key = (t: string) => +(t.slice(3) + t.slice(0, 2));
+  const net: Record<string, number> = {};
+  for (const [table, sign] of [['sales_vat', 1], ['purchase_vat', -1]] as const) {
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase.from(table).select('tax_month,vat_amount').order('id').range(from, from + 999);
+      if (error) throw new Error(error.message);
+      data.forEach((r: any) => { net[r.tax_month] = (net[r.tax_month] || 0) + sign * +r.vat_amount; });
+      if (data.length < 1000) break;
+    }
+  }
+  return Object.keys(net).filter((t) => key(t) < key(tm)).sort((a, b) => key(a) - key(b)).reduce((c, t) => Math.max(0, r2(c - net[t])), 0);
+}
 
 type Sum = { sb: number; sv: number; pb: number; pv: number; cb: number; cv: number; n: number; np: number };
 
@@ -30,10 +45,10 @@ export default function Vat30Page() {
   }, []);
 
   useEffect(() => {
-    (async () => {
-      const cur = await calcFor(tm); setS(cur);
-      const p = await calcFor(prevTm(tm)); const net = r2(p.sv - p.pv); setPrev(net < 0 ? -net : 0);
-    })();
+    let live = true;
+    setErr(''); setS(null); setPrev(null);
+    Promise.all([calcFor(tm), carryInto(tm)]).then(([cur, c]) => { if (live) { setS(cur); setPrev(c); } }).catch((e) => { if (live) setErr(e.message); });
+    return () => { live = false; };
   }, [tm, calcFor]);
 
   async function toggle() {
@@ -67,12 +82,12 @@ export default function Vat30Page() {
             <Row l="  ในนั้นเป็นใบลดหนี้/เพิ่มหนี้ สุทธิ" b={s?.cb ?? 0} v={s?.cv ?? 0} />
             <Row l={`ยอดซื้อและบริการ (${s?.np ?? 0} รายการ)`} b={s?.pb ?? 0} v={s?.pv ?? 0} />
             <Row l="ภาษีขาย − ภาษีซื้อ" v={net} bold />
-            <Row l="ภาษีชำระเกินยกมาจากเดือนก่อน" v={carry} />
+            <Row l="ภาษีชำระเกินยกมา (สะสมจากเดือนก่อน ๆ)" v={carry} />
             <Row l={payable >= 0 ? 'ภาษีที่ต้องชำระ' : 'ภาษีชำระเกิน (ยกไปเดือนหน้า / ขอคืน)'} v={Math.abs(payable)} bold />
           </tbody>
         </table>
       </section>
-      <p className="text-xs muted">ตัวเลขนี้เป็นการสรุปจากรายการที่บันทึกในระบบ ตรวจกับแบบ ภ.พ.30 จริงก่อนยื่น (ไม่รวมเงินเพิ่ม/เบี้ยปรับ)</p>
+      <p className="text-xs muted">ตัวเลขนี้เป็นการสรุปจากรายการที่บันทึกในระบบ ตรวจกับแบบ ภ.พ.30 จริงก่อนยื่น (ไม่รวมเงินเพิ่ม/เบี้ยปรับ และถ้าเคยขอคืนเป็นเงินสด ให้ตัดยอดยกมาที่ขอคืนแล้วออก)</p>
     </AppShell>
   );
 }

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { X, Upload, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { parseQuotation, Quotation } from '@/lib/quotation';
-import { fromBase, nextSales, baht } from '@/lib/vat';
+import { fromBase, nextSales, invPrefix, today, baht } from '@/lib/vat';
 import { r2 } from '@/lib/format';
 import { normName } from '@/lib/ocrUtil';
 
@@ -47,12 +47,16 @@ export default function QuotationImport({ tm, onClose, onDone }: { tm: string; o
     if (bad) return setErr(`${bad.filename}: เลือกลูกค้าให้ครบ และตรวจว่ามีรายการสินค้า/วันที่`);
     setBusy(true);
     try {
-      const { data: refs } = await supabase.from('sales_vat').select('ref_no').eq('tax_month', tm);
-      const used = (refs || []).map((x: any) => x.ref_no);
+      const [refs, nos] = await Promise.all([
+        supabase.from('sales_vat').select('ref_no,inv_no').eq('tax_month', tm),
+        supabase.from('invoices').select('inv_no').like('inv_no', `${invPrefix(tm)}%`),
+      ]);
+      if (refs.error || nos.error) throw new Error((refs.error || nos.error)!.message);
+      const used = refs.data.map((x: any) => x.ref_no), usedInv = [...refs.data, ...nos.data].map((x: any) => x.inv_no);
       for (const d of ready) {
         const p = partners.find((x) => x.id === d.partnerId)!;
-        const iso = new Date().toISOString().slice(0, 10);
-        const nx = nextSales(tm, used); used.push(nx.ref);
+        const iso = today();
+        const nx = nextSales(tm, used, usedInv); used.push(nx.ref); usedInv.push(nx.inv);
         const c = fromBase(base(d));
         const qi = await supabase.from('quotation_imports').insert({ source_hash: d.hash, source_filename: d.filename }).select().single();
         if (qi.error) throw new Error(`${d.filename}: ${qi.error.message}`);

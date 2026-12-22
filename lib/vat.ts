@@ -13,10 +13,15 @@ export const taxMonth = (m: number, buddhistYear: number) => `${String(m).padSta
 /** ภาษีซื้อ: 10/01, 10/02 ... */
 export const nextPurchaseRef = (tm: string, existing: string[]) => `${tm.slice(0, 2)}/${String(maxSeq(existing) + 1).padStart(2, '0')}`;
 /** ภาษีขาย: ref 10/01 (รูปแบบเดียวกันทั้งเดือน รายงานเรียงตามเลขนี้) และ inv JJM6910001 */
-export const nextSales = (tm: string, existing: string[]) => {
-  const n = String(maxSeq(existing) + 1);
-  return { ref: `${tm.slice(0, 2)}/${n.padStart(2, '0')}`, inv: `JJM${tm.slice(3)}${tm.slice(0, 2)}${n.padStart(3, '0')}` };
+export const nextSales = (tm: string, refs: string[], invNos: string[]) => {
+  // เลขใบกำกับนับแยกจากเลขอ้างอิง: ใบที่ยกเลิกแล้วยังกินเลข ส่วนใบลด/เพิ่มหนี้ไม่ทำให้เลขใบกำกับข้าม
+  const prefix = invPrefix(tm);
+  const inv = Math.max(0, ...invNos.filter((x) => x.startsWith(prefix)).map((x) => { const t = x.slice(prefix.length); return /^\d+$/.test(t) ? +t : 0; })) + 1;
+  return { ref: `${tm.slice(0, 2)}/${String(maxSeq(refs) + 1).padStart(2, '0')}`, inv: prefix + String(inv).padStart(3, '0') };
 };
+export const invPrefix = (tm: string) => `JJM${tm.slice(3)}${tm.slice(0, 2)}`;
+/** วันนี้ตามเวลาไทย 'YYYY-MM-DD' (toISOString เป็นเวลา UTC จึงได้เมื่อวานก่อน 7 โมงเช้า) */
+export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' });
 const maxSeq = (refs: string[]) => Math.max(0, ...refs.map((r) => parseInt(r.split('/')[1] || '0', 10) || 0));
 export const thDate = (iso: string) => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${+y + 543}`; };
 export const baht = (n: number) => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });

@@ -32,7 +32,7 @@ async function pdfToImage(file: File, password?: string): Promise<File> {
   return new File([blob], 'scan.jpg', { type: 'image/jpeg' });
 }
 
-export default function ScanButton({ mode, label, onResult }: { mode: 'invoice' | 'partner'; label: string; onResult: (data: any, warnings: string[]) => void }) {
+export default function ScanButton({ mode, label, onResult }: { mode: 'invoice' | 'partner'; label: string; onResult: (data: any, warnings: string[], file: File) => void }) {
   const cam = useRef<HTMLInputElement>(null), pick = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false), [msg, setMsg] = useState(''), [over, setOver] = useState(false);
   const [lock, setLock] = useState<File | null>(null), [pw, setPw] = useState('');
@@ -48,12 +48,13 @@ export default function ScanButton({ mode, label, onResult }: { mode: 'invoice' 
           up = f; /* เปิดด้วย pdf.js ไม่ได้ ส่งไฟล์เดิมให้ AI */
         }
       }
-      const fd = new FormData(); fd.append('mode', mode); fd.append('file', await shrink(up));
+      up = await shrink(up);
+      const fd = new FormData(); fd.append('mode', mode); fd.append('file', up);
       const { data: { session } } = await supabase.auth.getSession();
       const r = await fetch('/api/ocr', { method: 'POST', body: fd, headers: { Authorization: `Bearer ${session?.access_token}` } });
       const raw = await r.text(); let j: any; try { j = JSON.parse(raw); } catch { throw new Error(r.status === 504 || /timed? ?out|error occurred/i.test(raw) ? 'เซิร์ฟเวอร์หมดเวลา ลองใหม่อีกครั้ง' : `เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ (${r.status})`); }
       if (!r.ok) throw new Error(j.error || 'สแกนไม่สำเร็จ');
-      onResult(j.data, j.warnings || []);
+      onResult(j.data, j.warnings || [], f.size <= 10 * 1024 * 1024 ? f : up);
     } catch (e: any) { setMsg(e.message); } finally { setBusy(false); }
   }
   return (

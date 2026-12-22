@@ -4,6 +4,7 @@ import { FileDown, Database } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import MonthPicker from '@/components/MonthPicker';
 import { supabase } from '@/lib/supabase';
+import { today } from '@/lib/vat';
 import { useTaxMonth } from '@/lib/useTaxMonth';
 import { exportMonth, type XRow } from '@/lib/exportXlsx';
 
@@ -43,7 +44,7 @@ export default function ExportPage() {
     const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), tables: out }, null, 1)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `smart-vat-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `smart-vat-backup-${today()}.json`;
     a.click(); URL.revokeObjectURL(a.href);
   }
 

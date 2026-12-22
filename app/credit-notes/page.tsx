@@ -8,9 +8,7 @@ import type { Partner } from '@/components/PartnerModal';
 import { supabase } from '@/lib/supabase';
 import { useTaxMonth } from '@/lib/useTaxMonth';
 import { useLock } from '@/lib/useLock';
-import { fromBase, fromTotal, nextSales, thDate, baht, thToIso } from '@/lib/vat';
-
-const today = () => new Date().toISOString().slice(0, 10);
+import { fromBase, fromTotal, nextSales, today, thDate, baht, thToIso } from '@/lib/vat';
 
 export default function CreditNotesPage() {
   const { m, by, tm, setM, setBy } = useTaxMonth();
@@ -36,17 +34,18 @@ export default function CreditNotesPage() {
   useEffect(() => { load(); }, [load]);
 
   const calc = useMemo(() => { const n = parseFloat(f.amount); if (!n || n <= 0) return null; return f.mode === 'base' ? fromBase(n) : fromTotal(n); }, [f.amount, f.mode]);
-  const next = nextSales(tm, salesRefs);
+  const next = nextSales(tm, salesRefs, []);
   const prefix = f.kind === 'credit' ? 'CN' : 'DN';
   const cnNo = useMemo(() => {
     const yy = tm.slice(3), mm = tm.slice(0, 2);
-    const n = list.filter((x) => x.kind === f.kind).length + 1;
-    return `${prefix}${yy}${mm}${String(n).padStart(3, '0')}`;
-  }, [list, f.kind, tm, prefix]);
+    const head = `${prefix}${yy}${mm}`;
+    const n = Math.max(0, ...list.filter((x) => x.cn_no.startsWith(head)).map((x) => parseInt(x.cn_no.slice(head.length), 10) || 0)) + 1;
+    return `${head}${String(n).padStart(3, '0')}`;
+  }, [list, tm, prefix]);
 
   function pickInvoice(id: string) {
     const inv = invoices.find((x) => x.id === id);
-    setF((x) => ({ ...x, invoiceId: id, orig: inv?.inv_no || x.orig, partnerId: inv?.partner_id || x.partnerId }));
+    setF((x) => ({ ...x, invoiceId: id, orig: inv?.inv_no || x.orig, partnerId: inv ? inv.partner_id || '' : x.partnerId }));
   }
 
   async function save() {
@@ -56,10 +55,11 @@ export default function CreditNotesPage() {
     if (!p) return setErr('กรุณาเลือกลูกค้า');
     if (!calc) return setErr('กรุณากรอกจำนวนเงิน');
     if (!iso) return setErr('รูปแบบวันที่ไม่ถูกต้อง');
+    if (!f.orig.trim()) return setErr('กรุณาเลือกหรือกรอกเลขที่ใบกำกับเดิม');
     if (!f.reason.trim()) return setErr('กรุณาระบุเหตุผล');
     setBusy(true);
     const { data: cn, error } = await supabase.from('credit_notes').insert({
-      cn_no: cnNo, kind: f.kind, doc_date: iso, tax_month: tm, invoice_id: f.invoiceId || null, orig_inv_no: f.orig || null,
+      cn_no: cnNo, kind: f.kind, doc_date: iso, tax_month: tm, invoice_id: f.invoiceId || null, orig_inv_no: f.orig.trim(),
       partner_id: p.id, partner_name: p.name, reason: f.reason.trim(), base_amount: calc.base, vat_amount: calc.vat,
     }).select().single();
     if (error || !cn) { setBusy(false); return setErr(error?.message || 'บันทึกไม่สำเร็จ'); }
