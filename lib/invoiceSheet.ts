@@ -129,8 +129,12 @@ export const SHEET_CSS = `
 @media print{
  @page{size:A4;margin:0}
  html,body{background:#fff!important}body::before{display:none!important}
+ .sheet-root{min-height:0!important}
  .tp-root,.sheet-bar,.sheet-note{display:none!important}
  .sheet-stage{padding:0!important;gap:0!important;display:block!important}
- .sheet-root .pw,.sheet-root .pw.hide{display:block!important;width:210mm!important;height:297mm!important;box-shadow:none;page-break-after:always;break-after:page}
+ .sheet-root .pw,.sheet-root .pw.hide{display:block!important;width:210mm!important;height:297mm!important;box-shadow:none}
+ .sheet-root .pw + .pw{page-break-before:always;break-before:page}
+ .sheet-root[data-print="one"] .pw{page-break-before:auto;break-before:auto}
+ .sheet-root[data-print="one"] .pw.hide{display:none!important}
  .sheet-root .pg{transform:none!important}
 }`;

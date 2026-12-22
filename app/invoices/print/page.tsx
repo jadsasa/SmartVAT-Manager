@@ -9,6 +9,15 @@ export default function PrintInvoice() {
   const [cur, setCur] = useState(0);
   const [scale, setScale] = useState(1);
   const stage = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null);
+
+  // ตั้งค่าลง DOM ตรง ๆ เพื่อให้มีผลทันก่อนหน้าต่างพิมพ์เปิด
+  const print = (mode: 'one' | 'all') => { root.current!.dataset.print = mode; window.print(); };
+  useEffect(() => {
+    const reset = () => { if (root.current) delete root.current.dataset.print; };
+    window.addEventListener('afterprint', reset);
+    return () => window.removeEventListener('afterprint', reset);
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -45,14 +54,15 @@ export default function PrintInvoice() {
   if (st === 'none' || !d) return <p style={{ padding: 24 }}>ไม่พบใบกำกับภาษี</p>;
 
   return (
-    <div className="sheet-root" style={{ background: '#e9ecef', minHeight: '100vh', color: '#1f2933' }}>
+    <div ref={root} className="sheet-root" style={{ background: '#e9ecef', minHeight: '100vh', color: '#1f2933' }}>
       <style>{SHEET_CSS}</style>
       <div className="sheet-bar" style={{ position: 'sticky', top: 0, zIndex: 5, background: '#fff', borderBottom: '1px solid #cbd2d9', padding: '8px 10px', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
         {SHEET_PAGES.map((p, i) => (
           <button key={p.tab} onClick={() => setCur(i)} style={{ padding: '6px 10px', border: '1px solid #cbd2d9', borderRadius: 6, background: cur === i ? '#1d4ed8' : 'transparent', color: cur === i ? '#fff' : '#1f2933', cursor: 'pointer' }}>{i + 1}. {p.tab}</button>
         ))}
         <span style={{ flex: 1 }} />
-        <button onClick={() => window.print()} style={{ padding: '6px 14px', border: '1px solid #1d4ed8', borderRadius: 6, background: '#1d4ed8', color: '#fff', cursor: 'pointer', fontWeight: 700 }}>พิมพ์ทั้งชุด 5 หน้า</button>
+        <button onClick={() => print('one')} style={{ padding: '6px 14px', border: '1px solid #1d4ed8', borderRadius: 6, background: '#fff', color: '#1d4ed8', cursor: 'pointer', fontWeight: 700 }}>พิมพ์หน้านี้</button>
+        <button onClick={() => print('all')} style={{ padding: '6px 14px', border: '1px solid #1d4ed8', borderRadius: 6, background: '#1d4ed8', color: '#fff', cursor: 'pointer', fontWeight: 700 }}>พิมพ์ทั้งชุด 5 หน้า</button>
       </div>
       <div ref={stage} className="sheet-stage" style={{ padding: '8px 0 30px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
         {SHEET_PAGES.map((p, i) => (
