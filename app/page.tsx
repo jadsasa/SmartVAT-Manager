@@ -11,8 +11,6 @@ import { lastTms, r2 } from '@/lib/format';
 import { ICONS } from '@/lib/icons';
 
 type Mon = { tm: string; sb: number; sv: number; pb: number; pv: number };
-type Variant = 'cards' | 'chart' | 'table';
-const VARS: { k: Variant; l: string }[] = [{ k: 'cards', l: 'การ์ด+กราฟ' }, { k: 'chart', l: 'กราฟใหญ่' }, { k: 'table', l: 'ตาราง' }];
 
 function Ico({ k }: { k: string }) {
   return <span className="tile-ico"><svg viewBox="0 0 32 32" width="30" height="30" fill="none" stroke="#23324a" strokeWidth="1.4" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICONS[k] || '' }} /></span>;
@@ -73,11 +71,7 @@ export default function Dashboard() {
   const [top, setTop] = useState<{ n: string; v: number }[]>([]);
   const [share, setShare] = useState<{ n: string; v: number }[]>([]);
   const [recent, setRecent] = useState<any[]>([]);
-  const [v, setV] = useState<Variant>('cards');
   const [err, setErr] = useState('');
-
-  useEffect(() => { try { const s = localStorage.getItem('jjm-dash') as Variant; if (s) setV(s); } catch {} }, []);
-  const pick = (k: Variant) => { setV(k); try { localStorage.setItem('jjm-dash', k); } catch {} };
 
   useEffect(() => {
     (async () => {
@@ -123,40 +117,30 @@ export default function Dashboard() {
   );
 
   return (
-    <AppShell title="ภาพรวม" sub={`เดือนภาษี ${tm}${locked ? ' · ล็อกแล้ว' : ''}`} actions={<>
-      <div className="tabs">{VARS.map((x) => <button key={x.k} className={v === x.k ? 'on' : ''} onClick={() => pick(x.k)}>{x.l}</button>)}</div>
-      <MonthPicker m={m} by={by} setM={setM} setBy={setBy} /></>}>
+    <AppShell title="ภาพรวม" sub={`เดือนภาษี ${tm}${locked ? ' · ล็อกแล้ว' : ''}`} actions={<MonthPicker m={m} by={by} setM={setM} setBy={setBy} />}>
       {err && <p className="text-sm err">{err}</p>}
-      {v !== 'table' && cards}
-      {v !== 'table' && (<div className="flex flex-wrap gap-3 items-stretch">
+      {cards}
+      <div className="flex flex-wrap gap-3 items-stretch">
         <section className="glass card-pad" style={{ flex: '2 1 440px', minWidth: 0 }}>
           <div className="flex items-center justify-between mb-2"><b>ภาษีขาย vs ภาษีซื้อ 6 เดือนล่าสุด</b>
             <span className="text-xs muted"><i style={{ background: 'var(--accent)' }} className="inline-block w-3 h-3 rounded mr-1" />ขาย <i style={{ background: 'var(--muted)' }} className="inline-block w-3 h-3 rounded ml-3 mr-1" />ซื้อ</span></div>
-          <Chart data={mons} h={v === 'chart' ? 340 : 240} />
+          <Chart data={mons} h={240} />
         </section>
         <section className="glass card-pad space-y-3" style={{ flex: '1 1 300px', minWidth: 0 }}><b>สัดส่วนยอดขายตามลูกค้า เดือนนี้</b>
           {share.length ? <Donut data={share} total={r2(share.reduce((a, x) => a + x.v, 0))} size={210} /> : <p className="text-sm muted">ยังไม่มีรายการขาย</p>}
         </section>
-      </div>)}
-      {v === 'table' && (
-        <section className="glass tbl-wrap">
-          <table className="tbl"><thead><tr><th>เดือน</th><th className="num">ยอดขาย</th><th className="num">ภาษีขาย</th><th className="num">ยอดซื้อ</th><th className="num">ภาษีซื้อ</th><th className="num">สุทธิ</th></tr></thead>
-            <tbody>{[...mons].reverse().map((d) => <tr key={d.tm}><td>{d.tm}</td><td className="num">{baht(d.sb)}</td><td className="num">{baht(d.sv)}</td><td className="num">{baht(d.pb)}</td><td className="num">{baht(d.pv)}</td><td className="num">{baht(r2(d.sv - d.pv))}</td></tr>)}</tbody></table>
+      </div>
+      <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))' }}>
+        <section className="glass card-pad space-y-2"><b>ลูกค้ายอดสูงสุดเดือนนี้</b>
+          {top.map((t) => (<div key={t.n} className="text-sm"><div className="flex justify-between gap-2"><span>{t.n}</span><span>{baht(t.v)}</span></div><div style={{ height: 6, borderRadius: 4, background: 'var(--g-line)' }}><div style={{ height: 6, borderRadius: 4, width: `${(t.v / maxTop) * 100}%`, background: 'var(--accent)' }} /></div></div>))}
+          {!top.length && <p className="text-sm muted">ยังไม่มีรายการขาย</p>}
         </section>
-      )}
-      {v !== 'chart' && (
-        <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))' }}>
-          <section className="glass card-pad space-y-2"><b>ลูกค้ายอดสูงสุดเดือนนี้</b>
-            {top.map((t) => (<div key={t.n} className="text-sm"><div className="flex justify-between gap-2"><span>{t.n}</span><span>{baht(t.v)}</span></div><div style={{ height: 6, borderRadius: 4, background: 'var(--g-line)' }}><div style={{ height: 6, borderRadius: 4, width: `${(t.v / maxTop) * 100}%`, background: 'var(--accent)' }} /></div></div>))}
-            {!top.length && <p className="text-sm muted">ยังไม่มีรายการขาย</p>}
-          </section>
-          <section className="glass card-pad space-y-2"><b>รายการขายล่าสุด</b>
-            {recent.map((r) => (<div key={r.inv_no} className="text-sm flex justify-between gap-2"><span>{thDate(r.doc_date)} · {r.inv_no}<span className="muted"> · {r.partner_name}</span></span><span>{baht(+r.base_amount)}</span></div>))}
-            {!recent.length && <p className="text-sm muted">ยังไม่มีรายการ</p>}
-            <Link href="/sales" className="btn btn-sm">ไปหน้าภาษีขาย</Link>
-          </section>
-        </div>
-      )}
+        <section className="glass card-pad space-y-2"><b>รายการขายล่าสุด</b>
+          {recent.map((r) => (<div key={r.inv_no} className="text-sm flex justify-between gap-2"><span>{thDate(r.doc_date)} · {r.inv_no}<span className="muted"> · {r.partner_name}</span></span><span>{baht(+r.base_amount)}</span></div>))}
+          {!recent.length && <p className="text-sm muted">ยังไม่มีรายการ</p>}
+          <Link href="/sales" className="btn btn-sm">ไปหน้าภาษีขาย</Link>
+        </section>
+      </div>
     </AppShell>
   );
 }
