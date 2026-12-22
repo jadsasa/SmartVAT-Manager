@@ -104,14 +104,15 @@ export default function Dashboard() {
   const net = cur ? r2(cur.sv - cur.pv) : 0;
   const maxTop = useMemo(() => Math.max(1, ...top.map((t) => t.v)), [top]);
   const cards = cur && (
-    <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))' }}>
+    <div className="dash-cards">
       {[
         { i: 'sales', l: 'ยอดขายก่อน VAT', v: cur.sb },
         { i: 'sales', l: 'ภาษีขาย', v: cur.sv },
+        { i: 'purchase', l: 'ยอดซื้อก่อน VAT', v: cur.pb },
         { i: 'purchase', l: 'ภาษีซื้อ', v: cur.pv },
         { i: 'vat30', l: net >= 0 ? 'ภาษีที่ต้องชำระ (ก่อนยกมา)' : 'ภาษีชำระเกิน', v: Math.abs(net) },
       ].map((c) => (
-        <div key={c.l} className="glass card-pad flex items-center gap-3"><Ico k={c.i} /><div className="stat"><small>{c.l}</small><b>{baht(c.v)}</b></div></div>
+        <div key={c.l} className="glass flex items-center"><Ico k={c.i} /><div className="stat"><small>{c.l}</small><b>{baht(c.v)}</b></div></div>
       ))}
     </div>
   );

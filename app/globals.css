@@ -382,3 +382,10 @@ html[data-style="brutal"] .btn-pri, html[data-style="brutal"] .tabs button.on { 
   .vnav { padding: 6px; gap: 2px; }
   .vnav .vitem { flex: 1 1 0; min-width: 0; padding: 8px 2px; font-size: 11px; }
 }
+
+/* ===== การ์ดสรุปหน้าภาพรวม (5 ใบแถวเดียวบนคอม) ===== */
+.dash-cards { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); }
+.dash-cards > div { padding: 14px; gap: 9px; min-width: 0; }
+.dash-cards .tile-ico { width: calc(36px * var(--is, 1)); height: calc(36px * var(--is, 1)); border-radius: 12px; }
+.dash-cards .stat { min-width: 0; }
+.dash-cards .stat b { font-size: 1.15rem; }
